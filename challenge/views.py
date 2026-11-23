@@ -8,6 +8,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from scanner.models import FoodLog, CarbonBudget
 from story.models import FriendChallenge
@@ -190,6 +191,7 @@ def _json_body(request):
     return data if isinstance(data, dict) else None
 
 
+@csrf_exempt
 @login_required
 @require_POST
 def claim_quest_view(request):
@@ -302,6 +304,13 @@ def api_daily_challenges(request):
         request.user,
         today,
     )
+
+    claimed_ids = set(
+        QuestClaim.objects.filter(user=request.user, date=today)
+        .values_list('quest_id', flat=True)
+    )
+    for q in quests:
+        q['claimed'] = q['id'] in claimed_ids
 
     return JsonResponse({
         "date": today.isoformat(),
