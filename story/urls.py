@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, reward_views
+from . import views, reward_views, api_views
 
 app_name = 'story'
 
@@ -19,4 +19,9 @@ urlpatterns = [
     path('challenges/<uuid:pk>/cancel/', views.cancel_challenge, name='cancel_challenge'),
     path('challenges/<uuid:pk>/accept/', views.challenge_accept, name='challenge_accept'),
     path('challenges/<uuid:pk>/refresh/', views.challenge_refresh, name='challenge_refresh'),
+    path('api/comics/', api_views.api_comics, name='api_comics'),
+    path('api/comics/<int:bab>/', api_views.api_comic_detail, name='api_comic_detail'),
+    path('api/challenges/', api_views.api_friend_challenges, name='api_friend_challenges'),
+    path('api/challenges/create/', api_views.api_create_challenge, name='api_create_challenge'),
+    path('api/rewards/', api_views.api_rewards, name='api_rewards'),
 ]

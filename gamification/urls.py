@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, api_views
 
 app_name = 'gamification'
 
@@ -10,5 +10,10 @@ urlpatterns = [
     path('badges/', views.badges_view, name='badges'),
     path('badges/api/', views.get_badge_json, name='get_badges_json'),
     path('badges/create/', views.create_badge_ajax, name='create_badge'),
-    path('badges/<slug:code>/delete/', views.delete_badge, name='delete_badge')
+    path('badges/<slug:code>/delete/', views.delete_badge, name='delete_badge'),
+    path('api/badges/', api_views.api_badges, name='api_badges'),
+    path('api/user/badges/', api_views.api_user_badges, name='api_user_badges'),
+    path('api/user/game_profile/', api_views.api_game_profile, name='api_game_profile'),
+    path('api/game_profile/', api_views.api_game_profile, name='api_game_profile_alias'),
+    path('api/dashboard/', api_views.api_dashboard, name='api_dashboard'),
 ]
