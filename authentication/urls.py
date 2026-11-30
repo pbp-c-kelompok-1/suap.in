@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, api_views
 
 app_name = 'authentication'
 
@@ -12,4 +12,9 @@ urlpatterns = [
     path('reset-password/', views.reset_password_view, name='reset_password'),
     path('password-changed/', views.password_changed_view, name='password_changed'),
     path('profile/<str:username>/', views.profile_view, name='profile'),
+    path('api/login/', api_views.api_login, name='api_login'),
+    path('api/register/', api_views.api_register, name='api_register'),
+    path('api/logout/', api_views.api_logout, name='api_logout'),
+    path('api/profile/', api_views.api_profile, name='api_profile_me'),
+    path('api/profile/<str:username>/', api_views.api_profile, name='api_profile'),
 ]
