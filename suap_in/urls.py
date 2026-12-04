@@ -11,4 +11,5 @@ urlpatterns = [
     path('scanner/', include('scanner.urls')),
     path('social/', include('social.urls')),
     path('challenge/', include('challenge.urls')),
+    path('api/challenge/', include('challenge.api_urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

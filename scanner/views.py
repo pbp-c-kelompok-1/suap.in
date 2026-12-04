@@ -161,6 +161,10 @@ def result_view(request):
 @login_required
 @require_POST
 def save_log_view(request):
+    if request.content_type == 'application/json' or request.headers.get('Accept') == 'application/json':
+        from . import api_views
+        return api_views.api_save_log(request)
+
     result = request.session.get('scan_result')
 
     if not result:
