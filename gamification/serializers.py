@@ -59,76 +59,62 @@ class GameProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
 
     # level & xp
-    tier = serializers.SerializerMethodField()
-    next_tier = serializers.SerializerMethodField()
-    is_max_level = serializers.SerializerMethodField()
-    xp_progress = serializers.SerializerMethodField()
-    xp_to_next = serializers.SerializerMethodField()
+    level = serializers.SerializerMethodField()
 
     # streak
-    effective_streak = serializers.SerializerMethodField()
+    streak = serializers.SerializerMethodField()
     scanned_today = serializers.SerializerMethodField()
-    next_streak_goal = serializers.SerializerMethodField()
-
-    # freeze
-    freeze_claims_remaining = serializers.SerializerMethodField()
-    can_claim_freeze = serializers.SerializerMethodField()
 
     class Meta:
         model = GameProfile
         fields = [
             'id', 'user_id', 'username',
-            'level', 'tier', 'next_tier', 'is_max_level',
-            'total_xp', 'xp_progress', 'xp_to_next',
-            'current_streak', 'effective_streak', 'record_streak',
-            'last_activity_date', 'scanned_today', 'next_streak_goal',
-            'streak_freezes', 'freeze_week_start', 'freezes_claimed_this_week',
-            'freeze_claims_remaining', 'can_claim_freeze',
+            'level',
+            'streak',
+            'last_activity_date', 'scanned_today',
         ]
         read_only_fields = fields
 
-    def get_tier(self, obj):
-        return services.tier_from_level(obj.level)
+    def get_level(self, obj):
+        next = services.next_tier(obj.level)
+        xp_prog = services.xp_progress(obj)
+        is_max_level = obj.level >= services.MAX_LEVEL
+        return {
+            'current': obj.level,
+            'tier': services.tier_from_level(obj.level),
+            'total_xp': obj.total_xp,
+            'is_max': is_max_level,
+            'next_tier': {
+                'level': next[0],
+                'name': next[1]
+            },
+            'xp_progress': services.xp_progress(obj),
+            'xp_to_next': 0 if is_max_level else xp_prog['needed'] - xp_prog['current']
+        }
 
-    def get_next_tier(self, obj):
-        nxt = services.next_tier(obj.level)
-        return {'level': nxt[0], 'name': nxt[1]} if nxt else None
-
-    def get_is_max_level(self, obj):
-        return obj.level >= services.MAX_LEVEL
-
-    def get_xp_progress(self, obj):
-        return services.xp_progress(obj)
-
-    def get_xp_to_next(self, obj):
-        if obj.level >= services.MAX_LEVEL:
-            return 0
-        p = services.xp_progress(obj)
-        return p['needed'] - p['current']
-
-    def get_effective_streak(self, obj):
-        return services.effective_streak(obj)
+    def get_streak(self, obj: GameProfile):
+        streak = services.effective_streak(obj)
+        return {
+            'current': obj.current_streak,
+            'effective': streak,
+            'record': obj.record_streak,
+            'next_goal': next((m for m in services.STREAK_MILESTONES if m > streak),
+                                services.STREAK_MILESTONES[-1]),
+            'freeze_week_start': obj.freeze_week_start,
+            'freezes_claimed': obj.freezes_claimed_this_week,
+            'freezes_claims_remaining': self._claims_remaining(obj),
+            'can_claim_freeze': (self._claims_remaining(obj) > 0 
+                                 and obj.streak_freezes < services.MAX_STORED_FREEZES)
+        }
 
     def get_scanned_today(self, obj):
         return obj.last_activity_date == timezone.localdate()
-
-    def get_next_streak_goal(self, obj):
-        streak = services.effective_streak(obj)
-        return next((m for m in services.STREAK_MILESTONES if m > streak),
-                    services.STREAK_MILESTONES[-1])
 
     def _claims_remaining(self, obj):
         today = timezone.localdate()
         week_start = today - timedelta(days=today.weekday())
         claimed = obj.freezes_claimed_this_week if obj.freeze_week_start == week_start else 0
         return max(0, services.MAX_CLAIMS_PER_WEEK - claimed)
-
-    def get_freeze_claims_remaining(self, obj):
-        return self._claims_remaining(obj)
-
-    def get_can_claim_freeze(self, obj):
-        return (self._claims_remaining(obj) > 0
-                and obj.streak_freezes < services.MAX_STORED_FREEZES)
 
 
 class UserBadgeSerializer(serializers.ModelSerializer):

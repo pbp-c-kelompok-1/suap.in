@@ -14,5 +14,5 @@ urlpatterns = [
 ]
 
 urlpatterns += [
-    path("api/", include("gamification.api_urls")),
+    path("gamification/api/", include("gamification.api_urls")),
 ]
