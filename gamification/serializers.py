@@ -87,7 +87,7 @@ class GameProfileSerializer(serializers.ModelSerializer):
             'next_tier': {
                 'level': next[0],
                 'name': next[1]
-            },
+            } if next else None,
             'xp_progress': services.xp_progress(obj),
             'xp_to_next': 0 if is_max_level else xp_prog['needed'] - xp_prog['current']
         }
@@ -104,7 +104,8 @@ class GameProfileSerializer(serializers.ModelSerializer):
             'freezes_claimed': obj.freezes_claimed_this_week,
             'freezes_claims_remaining': self._claims_remaining(obj),
             'can_claim_freeze': (self._claims_remaining(obj) > 0 
-                                 and obj.streak_freezes < services.MAX_STORED_FREEZES)
+                                 and obj.streak_freezes < services.MAX_STORED_FREEZES),
+            'week': services.get_week_summary(obj.user)
         }
 
     def get_scanned_today(self, obj):
