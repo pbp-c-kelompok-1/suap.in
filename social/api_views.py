@@ -1,274 +1,237 @@
-import json
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.response import Response
-from rest_framework import status
+"""WEB SERVICE (API) modul Social dengan Django REST Framework, untuk aplikasi mobile Flutter.
+
+Bedanya dengan views.py:
+    - views.py     -> membalas HTML (dipakai browser / situs web).
+    - api_views.py -> membalas JSON (dipakai aplikasi Flutter).
+Logika perhitungannya SAMA: semua memanggil services.py dan friends.py, jadi data di
+aplikasi mobile selalu sama dengan data di situs web.
+
+Daftar endpoint (awalan /social/api/):
+    GET  leaderboard/?tab=national|campus|friends -> peringkat CO2 sepanjang waktu
+    GET  campus-war/                              -> peringkat kampus bulan ini
+    GET  universities/                            -> daftar kampus (pilihan kampus)
+    POST campus/                {university: id}  -> pilih / ganti kampus            (login)
+    GET  friends/?q=                              -> teman, permintaan, pencarian    (login)
+    POST friends/request/       {username}        -> kirim permintaan teman          (login)
+    POST friends/<id>/respond/  {action}          -> terima / tolak                  (login)
+    POST friends/<id>/delete/                     -> unfriend / batalkan permintaan  (login)
+
+Pola tiap view (function-based, sama dengan scanner/api_views.py):
+    @api_view([...])            -> fungsi biasa menjadi view DRF; method lain ditolak 405
+    @authentication_classes     -> cara mengenali user (session cookie)
+    @permission_classes         -> AllowAny (boleh tamu) atau IsAuthenticated (wajib login -> 403)
+    Response(data, status=...)  -> DRF mengubah dict menjadi JSON
+"""
 from django.contrib.auth.models import User
-from django.views.decorators.csrf import csrf_exempt
+from django.db.models import F, Q
+from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
 
-from .models import University, CampusMembership, Friendship
-from .friends import (
-    FriendshipError, friend_ids, relation_status, remove, respond, send_request
+from .friends import FriendshipError, friend_ids, relation_status, remove, respond, send_request
+from .models import CampusMembership, Friendship, University
+from .ratelimit import rate_limit
+from .serializers import (
+    CampusChoiceSerializer, CampusRankSerializer, FriendRequestSerializer, FriendResponseSerializer,
+    FriendRowSerializer, LeaderboardRowSerializer, PendingRequestSerializer, SearchResultSerializer,
+    UniversitySerializer, first_error,
 )
-from .services import (
-    carbon_leaderboard, leaderboard_rows, min_scans, month_start, ranked_campuses
-)
-from .serializers import UniversitySerializer
+from .services import carbon_leaderboard, leaderboard_rows, min_scans, month_start, ranked_campuses
+from .views import LEADERBOARD_TABS, SEARCH_LIMIT
 
 
-def _user_campus(user):
-    try:
-        return user.campus.university.short_name
-    except Exception:
-        return None
+class MobileSessionAuthentication(SessionAuthentication):
+    """Login lewat session cookie (sama dengan situs web), TANPA cek token CSRF.
+
+    Aplikasi Flutter (pbp_django_auth / CookieRequest) mengirim cookie `sessionid` setelah login,
+    tetapi tidak mengirim token CSRF seperti form HTML. SessionAuthentication bawaan DRF akan
+    menolak POST seperti itu (403 "CSRF Failed"), jadi pengecekan CSRF dimatikan HANYA untuk
+    endpoint API ini. Situs web (views.py) tetap memakai CSRF seperti biasa.
+
+    Kenapa tetap aman: cookie session Django memakai SameSite=Lax, sehingga browser tidak
+    mengirim cookie itu dalam POST yang datang dari situs lain (inti serangan CSRF).
+    """
+
+    def enforce_csrf(self, request):
+        return  # sengaja tidak melakukan apa-apa
 
 
-def _user_xp(user):
-    try:
-        return user.game_profile.xp
-    except Exception:
-        return 0
+# Dipakai di semua endpoint supaya cara login-nya seragam.
+AUTH = [MobileSessionAuthentication]
 
+
+def ok(message, http_status=status.HTTP_200_OK, **extra):
+    """Bentuk balasan sukses yang seragam: {"ok": true, "message": "...", ...}."""
+    return Response({'ok': True, 'message': message, **extra}, status=http_status)
+
+
+def fail(message, http_status=status.HTTP_400_BAD_REQUEST):
+    """Bentuk balasan gagal yang seragam: {"ok": false, "message": "..."} + status 400."""
+    return Response({'ok': False, 'message': message}, status=http_status)
+
+
+# ---------- Leaderboard & Campus War ----------
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@authentication_classes(AUTH)
+@permission_classes([AllowAny])   # tamu boleh melihat tab Nasional
 def api_leaderboard(request):
-    tab = request.GET.get('tab', 'national')
-    if tab not in ['friends', 'campus', 'national']:
-        tab = 'national'
+    """Leaderboard CO2 sepanjang waktu. Sama dengan views.leaderboard_view, tapi JSON.
 
+    Contoh: GET /social/api/leaderboard/?tab=campus
+    reason: '' | 'login' (tab teman/kampus butuh login) | 'campus' (belum pilih kampus)
+            | 'no_friends' (belum punya teman). Aplikasi menampilkan pesan sesuai reason.
+    """
+    # request.query_params = versi DRF dari request.GET (parameter di URL).
+    tab = request.query_params.get('tab', 'national')
+    if tab not in dict(LEADERBOARD_TABS):
+        tab = 'national'   # nilai aneh -> kembali ke tab Nasional
     ranked, mine, reason = carbon_leaderboard(request.user, tab)
     need = min_scans()
     rows = leaderboard_rows(ranked, request.user)
-
-    results = []
-    for r in rows:
-        results.append({
-            'pos': r.get('pos', 0),
-            'username': r['user'].username if hasattr(r.get('user'), 'username') else str(r.get('user', '')),
-            'campus': _user_campus(r['user']) if hasattr(r.get('user'), 'username') else None,
-            'scans': r.get('scans', 0),
-            'avg_co2': round(r.get('avg', 0)),
-            'total_kg': float(r.get('kg', 0.0)),
-            'is_me': bool(r.get('is_me', False)),
-            'gap': bool(r.get('gap', False)),
-        })
-
     return Response({
         'tab': tab,
+        'tabs': [{'key': key, 'label': label} for key, label in LEADERBOARD_TABS],
         'min_scans': need,
         'my_scans': mine['scans'] if mine else 0,
-        'scans_needed': max(0, need - (mine['scans'] if mine else 0)),
-        'reason': reason or '',
-        'results': results,
+        'scans_needed': max(0, need - mine['scans']) if mine else need,
+        'reason': reason,
+        # many=True -> serializer untuk LIST (setiap elemen diubah jadi dict).
+        'results': LeaderboardRowSerializer(rows, many=True).data,
     })
 
 
 @api_view(['GET'])
+@authentication_classes(AUTH)
 @permission_classes([AllowAny])
 def api_campus_war(request):
-    period_start = month_start().isoformat()
-    need = min_scans()
-    campuses = ranked_campuses(month_start())
-
-    my_campus_data = None
+    """Campus War bulan ini: rata-rata gram CO2 per scan per kampus."""
+    my_campus = None
     if request.user.is_authenticated:
         membership = CampusMembership.objects.filter(user=request.user).select_related('university').first()
         if membership:
-            my_campus_data = UniversitySerializer(membership.university).data
-
-    results = []
-    for c in campuses:
-        results.append({
-            'id': c.id,
-            'name': c.name,
-            'short_name': c.short_name,
-            'pos': getattr(c, 'pos', None),
-            'avg_co2': getattr(c, 'avg_co2', None),
-            'scans': getattr(c, 'scans', 0),
-            'active_members': getattr(c, 'active_members', 0),
-            'member_count': getattr(c, 'member_count', 0),
-            'total_kg': float(getattr(c, 'total_kg', 0.0)),
-        })
-
+            my_campus = UniversitySerializer(membership.university).data
+    since = month_start()
     return Response({
-        'period_start': period_start,
-        'min_scans': need,
-        'my_campus': my_campus_data,
-        'results': results,
+        'period_start': since.isoformat(),     # tanggal 1 bulan ini, contoh "2026-11-01"
+        'min_scans': min_scans(),
+        'my_campus': my_campus,                # null kalau tamu / belum pilih kampus
+        'results': CampusRankSerializer(ranked_campuses(since), many=True).data,
     })
 
 
 @api_view(['GET'])
+@authentication_classes(AUTH)
 @permission_classes([AllowAny])
 def api_universities(request):
-    unis = University.objects.all().order_by('short_name')
-    return Response(UniversitySerializer(unis, many=True).data)
+    """Daftar semua kampus, untuk pilihan (dropdown) kampus di aplikasi."""
+    return Response(UniversitySerializer(University.objects.all(), many=True).data)
 
 
-@csrf_exempt
+@rate_limit('campus', limit=10)   # maks 10 POST per menit; kelebihan -> 429
 @api_view(['POST'])
+@authentication_classes(AUTH)
 @permission_classes([IsAuthenticated])
 def api_choose_campus(request):
-    try:
-        data = request.data
-    except Exception:
-        data = json.loads(request.body or '{}')
+    """Create/Update CampusMembership. Body JSON: {"university": 1}."""
+    instance = CampusMembership.objects.filter(user=request.user).first()
+    # instance=None -> serializer.save() membuat baris baru; instance ada -> mengubah baris itu.
+    serializer = CampusChoiceSerializer(instance, data=request.data)
+    if not serializer.is_valid():
+        return fail(first_error(serializer))
+    # save(user=...) -> isi kolom user dari user yang login (bukan dari input aplikasi).
+    membership = serializer.save(user=request.user)
+    return ok(f'Kampusmu sekarang {membership.university.short_name}.',
+              campus=UniversitySerializer(membership.university).data)
 
-    uni_id = data.get('university')
-    if not uni_id:
-        return Response({'ok': False, 'message': 'Pilih universitas terlebih dahulu.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    try:
-        uni = University.objects.get(pk=uni_id)
-    except University.DoesNotExist:
-        return Response({'ok': False, 'message': 'Universitas tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-
-    membership, created = CampusMembership.objects.get_or_create(user=request.user, defaults={'university': uni})
-    if not created:
-        membership.university = uni
-        membership.save()
-
-    return Response({'ok': True, 'message': f'Kampusmu sekarang {uni.short_name}.'})
-
+# ---------- Teman ----------
 
 @api_view(['GET'])
+@authentication_classes(AUTH)
 @permission_classes([IsAuthenticated])
 def api_friends(request):
-    user = request.user
-    q = request.GET.get('q', '').strip()
+    """Read: teman, permintaan masuk/keluar, dan hasil pencarian. Sama dengan views.friends_view."""
+    me = request.user
+    q = request.query_params.get('q', '').strip()[:50]
 
-    # Daftar teman yang sudah diterima
-    friendships = Friendship.objects.filter(
-        status=Friendship.ACCEPTED
-    ).filter(
-        models_q := (models_q_def := (lambda: None)()) or True
-    )
-    from django.db.models import Q
-    friendships = Friendship.objects.filter(
-        Q(from_user=user) | Q(to_user=user),
-        status=Friendship.ACCEPTED
-    ).select_related('from_user__campus__university', 'to_user__campus__university')
-
-    friends_list = []
-    for f in friendships:
-        other = f.other(user)
-        friends_list.append({
-            'user': {
-                'id': other.id,
-                'username': other.username,
-                'campus': _user_campus(other),
-            },
-            'xp': _user_xp(other),
-            'friendship_id': f.id,
-        })
-
-    # Permintaan masuk
-    incoming_list = []
-    for f in Friendship.objects.filter(to_user=user, status=Friendship.PENDING).select_related('from_user__campus__university'):
-        incoming_list.append({
-            'id': f.id,
-            'user': {
-                'id': f.from_user.id,
-                'username': f.from_user.username,
-                'campus': _user_campus(f.from_user),
-            }
-        })
-
-    # Permintaan keluar
-    outgoing_list = []
-    for f in Friendship.objects.filter(from_user=user, status=Friendship.PENDING).select_related('to_user__campus__university'):
-        outgoing_list.append({
-            'id': f.id,
-            'user': {
-                'id': f.to_user.id,
-                'username': f.to_user.username,
-                'campus': _user_campus(f.to_user),
-            }
-        })
-
-    # Pencarian user jika ada q
-    results_list = []
+    # 1. Pencarian username (maks SEARCH_LIMIT hasil, diri sendiri tidak ikut).
+    results = []
     if q:
-        matched_users = User.objects.filter(username__icontains=q).exclude(pk=user.pk)[:20]
-        for u in matched_users:
-            st, f = relation_status(user, u)
-            results_list.append({
-                'user': {
-                    'id': u.id,
-                    'username': u.username,
-                    'campus': _user_campus(u),
-                },
-                'status': st,
-                'friendship_id': f.id if f else None,
-            })
+        for u in (User.objects.filter(username__icontains=q).exclude(pk=me.pk)
+                  .select_related('campus__university').order_by('username')[:SEARCH_LIMIT]):
+            relation, friendship = relation_status(me, u)
+            results.append({'user': u, 'status': relation, 'friendship': friendship})
 
+    # 2. Teman, urut XP terbanyak. Coalesce -> user tanpa profil game dapat XP 0.
+    friends = (User.objects.filter(pk__in=friend_ids(me))
+               .select_related('campus__university')
+               .annotate(xp=Coalesce(F('game_profile__total_xp'), 0))
+               .order_by('-xp', 'username'))
+    friendships = {f.other(me).pk: f for f in Friendship.objects.filter(
+        Q(from_user=me) | Q(to_user=me), status=Friendship.ACCEPTED)}
+    friend_rows = [{'user': u, 'xp': u.xp, 'friendship': friendships.get(u.pk)} for u in friends]
+
+    # 3. Permintaan yang menunggu. select_related -> data user ikut diambil (mencegah N+1 query).
+    incoming = Friendship.objects.filter(to_user=me, status=Friendship.PENDING).select_related(
+        'from_user__campus__university', 'to_user')
+    outgoing = Friendship.objects.filter(from_user=me, status=Friendship.PENDING).select_related(
+        'to_user__campus__university', 'from_user')
+    context = {'me': me}   # dibutuhkan PendingRequestSerializer untuk tahu "orang satunya"
     return Response({
-        'friends': friends_list,
-        'incoming': incoming_list,
-        'outgoing': outgoing_list,
-        'results': results_list,
+        'q': q,
+        'results': SearchResultSerializer(results, many=True).data,
+        'friends': FriendRowSerializer(friend_rows, many=True).data,
+        'incoming': PendingRequestSerializer(incoming, many=True, context=context).data,
+        'outgoing': PendingRequestSerializer(outgoing, many=True, context=context).data,
     })
 
 
-@csrf_exempt
+def run_action(action):
+    """Jalankan aksi dari friends.py; pesan sukses -> 200, FriendshipError -> 400."""
+    try:
+        return ok(action())
+    except FriendshipError as exc:
+        return fail(str(exc))
+
+
+@rate_limit('friend_request', limit=10)
 @api_view(['POST'])
+@authentication_classes(AUTH)
 @permission_classes([IsAuthenticated])
 def api_friend_request(request):
-    try:
-        data = request.data
-    except Exception:
-        data = json.loads(request.body or '{}')
-
-    target_username = data.get('username', '').strip()
-    if not target_username:
-        return Response({'ok': False, 'message': 'Username tidak boleh kosong.'}, status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        target_user = User.objects.get(username=target_username)
-    except User.DoesNotExist:
-        return Response({'ok': False, 'message': 'Pengguna tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-
-    try:
-        msg = send_request(request.user, target_user)
-        return Response({'ok': True, 'message': msg})
-    except FriendshipError as e:
-        return Response({'ok': False, 'message': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    """Create: kirim permintaan teman. Body JSON: {"username": "budi"}."""
+    serializer = FriendRequestSerializer(data=request.data, context={'sender': request.user})
+    if not serializer.is_valid():
+        return fail(first_error(serializer))
+    # Aturan pertemanan (auto-accept, kirim ulang setelah ditolak, dst.) tetap di friends.send_request.
+    return run_action(lambda: send_request(request.user, serializer.receiver))
 
 
-@csrf_exempt
+@rate_limit('friend_action', limit=30)
 @api_view(['POST'])
+@authentication_classes(AUTH)
 @permission_classes([IsAuthenticated])
 def api_friend_respond(request, pk):
-    try:
-        data = request.data
-    except Exception:
-        data = json.loads(request.body or '{}')
-
-    action = data.get('action')
-    try:
-        friendship = Friendship.objects.get(pk=pk)
-    except Friendship.DoesNotExist:
-        return Response({'ok': False, 'message': 'Permintaan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-
-    try:
-        msg = respond(friendship, request.user, accept=(action == 'accept'))
-        return Response({'ok': True, 'message': msg})
-    except FriendshipError as e:
-        return Response({'ok': False, 'message': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    """Update: terima / tolak permintaan. Body JSON: {"action": "accept"} atau {"action": "reject"}."""
+    friendship = get_object_or_404(Friendship, pk=pk)   # id tidak ada -> 404 JSON
+    serializer = FriendResponseSerializer(data=request.data)
+    if not serializer.is_valid():
+        return fail(first_error(serializer))
+    accept = serializer.validated_data['action'] == 'accept'
+    # Cek "hanya penerima yang boleh menjawab" ada di friends.respond.
+    return run_action(lambda: respond(friendship, request.user, accept))
 
 
-@csrf_exempt
+@rate_limit('friend_action', limit=30)
 @api_view(['POST'])
+@authentication_classes(AUTH)
 @permission_classes([IsAuthenticated])
 def api_friend_delete(request, pk):
-    try:
-        friendship = Friendship.objects.get(pk=pk)
-    except Friendship.DoesNotExist:
-        return Response({'ok': False, 'message': 'Pertemanan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-
-    try:
-        msg = remove(friendship, request.user)
-        return Response({'ok': True, 'message': msg})
-    except FriendshipError as e:
-        return Response({'ok': False, 'message': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    """Delete: unfriend / batalkan permintaan yang dikirim. Cek kepemilikan ada di friends.remove."""
+    friendship = get_object_or_404(Friendship, pk=pk)
+    return run_action(lambda: remove(friendship, request.user))
