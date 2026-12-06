@@ -5,14 +5,34 @@
 # APIClient = "aplikasi palsu" dari DRF untuk mengirim request JSON ke endpoint.
 # Pola tiap test tetap Arrange -> Act -> Assert (lihat penjelasan di tests.py).
 # =====================================================================================
+import base64
+import io
+import shutil
+import tempfile
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient
 
-from .models import CampusMembership, Friendship, University
+from scanner.models import FoodLog
+
+from .models import CampusMembership, Canteen, CommunityPost, Friendship, University
 from .tests import scan
+
+API_MEDIA = tempfile.mkdtemp()   # folder foto sementara khusus test API
+
+
+def photo_b64(size=(1600, 1200), data_url=True):
+    """Foto JPEG palsu dalam bentuk base64, seperti yang dikirim aplikasi Flutter."""
+    buf = io.BytesIO()
+    Image.new('RGB', size, 'orange').save(buf, format='JPEG')
+    encoded = base64.b64encode(buf.getvalue()).decode()
+    return 'data:image/jpeg;base64,' + encoded if data_url else encoded
 
 
 class ApiTestCase(TestCase):
@@ -182,3 +202,125 @@ class MobileIntegrationTests(ApiTestCase):
         self.assertEqual(res['Access-Control-Allow-Origin'], 'http://localhost:54321')
         self.assertEqual(res['Access-Control-Allow-Credentials'], 'true')
         self.assertNotIn('Access-Control-Allow-Origin', self.client.get(url, HTTP_ORIGIN='https://jahat.example'))
+
+
+@override_settings(MEDIA_ROOT=API_MEDIA)
+class CommunityApiTests(ApiTestCase):
+    """Peta Community: pin, panel foto, kantin terdekat, bagikan foto, hapus foto."""
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(API_MEDIA, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        super().setUp()
+        self.kancil = Canteen.objects.create(name='Kancil', faculty='Fasilkom', university=self.ui,
+                                             latitude='-6.370254', longitude='106.827638')
+        self.kantek = Canteen.objects.create(name='Kantek', faculty='Teknik', university=self.ui,
+                                             latitude='-6.363214', longitude='106.824636')
+        self.nasi = FoodLog.objects.create(user=self.iqbal, custom_name='Nasi putih', co2_grams=240)
+        self.ayam = FoodLog.objects.create(user=self.iqbal, custom_name='Ayam goreng', co2_grams=890)
+
+    def share(self, **extra):
+        data = {'photo': photo_b64(), 'log_ids': [self.nasi.pk, self.ayam.pk], 'canteen': str(self.kancil.pk),
+                'food_name': 'Nasi ayam', 'price': 15000}
+        data.update(extra)
+        return self.post('api_community_share', data)
+
+    def test_pins_filters_and_faculties(self):
+        CommunityPost.objects.create(user=self.nami, canteen=self.kancil, total_co2_grams=400, is_shared=True)
+        CommunityPost.objects.create(user=self.nami, canteen=self.kancil, total_co2_grams=9999, is_hidden=True,
+                                     is_shared=True)
+        code, data = self.get('api_community_canteens', {'range': 'tahun'})   # range aneh -> all
+        self.assertEqual((code, data['range']), (200, 'all'))
+        self.assertEqual(data['faculties'], ['Fasilkom', 'Teknik'])
+        pins = {p['name']: p for p in data['canteens']}
+        self.assertEqual((pins['Kancil']['post_count'], pins['Kancil']['status']), (1, 'green'))
+        self.assertEqual((pins['Kantek']['avg_co2'], pins['Kantek']['status']), (None, 'none'))
+        only = self.get('api_community_canteens', {'faculty': 'Teknik'})[1]['canteens']
+        self.assertEqual([p['name'] for p in only], ['Kantek'])
+
+    def test_share_then_panel_then_delete(self):
+        self.client.force_authenticate(self.iqbal)
+        code, data = self.share()
+        self.assertEqual((code, data['ok']), (201, True))
+        post = CommunityPost.objects.get()
+        self.assertEqual((post.total_co2_grams, post.price, post.canteen), (1130, 15000, self.kancil))
+        self.assertEqual(post.food_logs.count(), 2)
+        with Image.open(post.photo.path) as img:
+            self.assertLessEqual(max(img.size), 1080)            # foto dikompres
+        panel = self.get('api_community_posts', args=[self.kancil.pk])[1]
+        self.assertEqual(panel['summary'], {'post_count': 1, 'avg_co2': 1130, 'avg_price': 15000})
+        item = panel['posts'][0]
+        self.assertTrue(item['photo_url'].startswith('http://testserver/social/api/community/posts/'))
+        self.assertTrue(item['is_mine'])
+        photo = self.client.get(item['photo_url'])
+        self.assertEqual((photo.status_code, photo['Content-Type']), (200, 'image/jpeg'))
+        # Log yang sudah dibagikan ditandai dan tidak bisa dibagikan lagi.
+        logs = self.get('api_community_my_logs')[1]
+        self.assertTrue(all(log['shared'] for log in logs))
+        self.assertEqual(self.share()[1]['message'], 'Makanan ini sudah pernah dibagikan ke Community.')
+        # Orang lain tidak bisa menghapus, pemilik bisa.
+        self.client.force_authenticate(self.nami)
+        self.assertEqual(self.get('api_community_posts', args=[self.kancil.pk])[1]['posts'][0]['is_mine'], False)
+        self.assertEqual(self.post('api_community_delete', args=[post.pk])[0], 403)
+        self.client.force_authenticate(self.iqbal)
+        self.assertEqual(self.post('api_community_delete', args=[post.pk])[0], 200)
+        self.assertFalse(CommunityPost.objects.exists())
+
+    def test_share_validation(self):
+        self.assertEqual(self.share()[0], 403)                   # wajib login
+        self.client.force_authenticate(self.iqbal)
+        cases = [
+            ({'photo': ''}, 'Pilih foto makanannya dulu.'),
+            ({'photo': 'bukan-base64!!'}, 'Foto tidak bisa dibaca. Coba pilih foto lain.'),
+            ({'photo': base64.b64encode(b'halo ini teks').decode()}, 'File yang dipilih bukan gambar.'),
+            ({'log_ids': []}, 'Pilih minimal satu makanan dari log scan kamu.'),
+            ({'log_ids': [999]}, 'Ada makanan yang tidak ditemukan di log scan kamu.'),
+            ({'canteen': '999'}, 'Kantin tidak ditemukan.'),
+            ({'canteen': 'other', 'custom_location': '  '}, 'Tulis nama lokasinya, misal "warung dekat kos".'),
+            ({'price': 0}, 'Harga minimal Rp1.'),
+            ({'price': 2000000}, 'Harga maksimal Rp1.000.000.'),
+            ({'price': 'abc'}, 'Harga harus berupa angka.'),
+            ({'food_name': 'x' * 101}, 'Nama makanan maksimal 100 karakter.'),
+        ]
+        for extra, message in cases:
+            cache.clear()   # supaya batas 10 kiriman per menit tidak ikut terpakai
+            code, data = self.share(**extra)
+            self.assertEqual((code, data['message']), (400, message), extra)
+        # Log milik orang lain tidak boleh dipakai.
+        other = FoodLog.objects.create(user=self.nami, custom_name='Bakso', co2_grams=780)
+        self.assertEqual(self.share(log_ids=[other.pk])[0], 400)
+        self.assertFalse(CommunityPost.objects.exists())
+
+    def test_share_to_other_location_with_default_name(self):
+        self.client.force_authenticate(self.iqbal)
+        code, _ = self.share(canteen='other', custom_location='Warung dekat kos', food_name='', price=None,
+                             photo=photo_b64(data_url=False))
+        self.assertEqual(code, 201)
+        post = CommunityPost.objects.get()
+        self.assertEqual((post.canteen, post.custom_location, post.food_name, post.price),
+                         (None, 'Warung dekat kos', 'Nasi putih, Ayam goreng', None))
+
+    def test_my_logs_only_recent_and_own(self):
+        old = FoodLog.objects.create(user=self.iqbal, custom_name='Lama', co2_grams=100)
+        FoodLog.objects.filter(pk=old.pk).update(scanned_at=timezone.now() - timedelta(days=10))
+        FoodLog.objects.create(user=self.nami, custom_name='Punya Nami', co2_grams=100)
+        self.assertEqual(self.get('api_community_my_logs')[0], 403)
+        self.client.force_authenticate(self.iqbal)
+        names = [log['name'] for log in self.get('api_community_my_logs')[1]]
+        self.assertEqual(sorted(names), ['Ayam goreng', 'Nasi putih'])
+
+    def test_nearest_and_edge_cases(self):
+        code, data = self.post('api_community_nearest', {'lat': -6.363214, 'lng': 106.824636, 'accuracy': 20})
+        self.assertEqual((code, data['recommended'], data['reason']), (200, self.kantek.pk, ''))
+        self.assertEqual(self.post('api_community_nearest', {'lat': 'abc', 'lng': 1})[1]['message'],
+                         'lat dan lng wajib berupa angka.')
+        self.assertEqual(self.post('api_community_nearest', {'lat': 95, 'lng': 1})[1]['message'], 'Koordinat tidak valid.')
+        far = self.post('api_community_nearest', {'lat': -6.40, 'lng': 106.80})[1]
+        self.assertEqual(far['reason'], 'far')
+        self.kancil.is_active = False
+        self.kancil.save()
+        self.assertEqual(self.get('api_community_posts', args=[self.kancil.pk])[0], 404)
+        self.assertEqual(self.client.get(reverse('social:api_post_photo', args=[999])).status_code, 404)
