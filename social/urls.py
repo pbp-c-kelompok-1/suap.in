@@ -48,4 +48,13 @@ urlpatterns = [
     path('api/friends/request/', api_views.api_friend_request, name='api_friend_request'),       # POST
     path('api/friends/<int:pk>/respond/', api_views.api_friend_respond, name='api_friend_respond'),  # POST
     path('api/friends/<int:pk>/delete/', api_views.api_friend_delete, name='api_friend_delete'),     # POST
+    path('api/community/canteens/', api_views.api_community_canteens, name='api_community_canteens'),   # GET
+    path('api/community/canteens/<int:pk>/posts/', api_views.api_community_posts,
+         name='api_community_posts'),                                                                   # GET
+    path('api/community/nearest/', api_views.api_community_nearest, name='api_community_nearest'),      # POST
+    path('api/community/my-logs/', api_views.api_community_my_logs, name='api_community_my_logs'),      # GET
+    path('api/community/share/', api_views.api_community_share, name='api_community_share'),            # POST
+    path('api/community/posts/<int:pk>/delete/', api_views.api_community_delete,
+         name='api_community_delete'),                                                                  # POST
+    path('api/community/posts/<int:pk>/photo/', api_views.api_post_photo, name='api_post_photo'),       # GET
 ]
