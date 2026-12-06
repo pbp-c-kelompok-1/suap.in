@@ -6,6 +6,9 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.contrib.auth.models import User
 from django.views.decorators.csrf import csrf_exempt
+from django.middleware.csrf import get_token
+from .rewards import reward_cards, claim_reward
+from .models import MilestoneReward
 
 from .models import StoryComic, StoryPage, FriendChallenge, MilestoneReward
 from .serializers import (
@@ -74,10 +77,84 @@ def api_create_challenge(request):
     return Response({'ok': True, 'message': f'Tantangan dikirim ke {opponent.username}!', 'id': str(ch.id)}, status=status.HTTP_201_CREATED)
 
 
+
+def _reward_payload(user):
+    profile, cards = reward_cards(user)
+
+    milestones = []
+
+    for card in cards:
+        reward = card['reward']
+
+        milestones.append({
+            'id': reward.pk if reward else None,
+            'code': card['code'],
+            'title': card['title'],
+            'kind': card['kind'],
+            'target': card['target'],
+            'xp': card['xp'],
+            'status': card['status'],
+            'current': card['current'],
+            'percent': card['percent'],
+            'label': card['label'],
+        })
+
+    return {
+        'level': profile.level,
+        'total_xp': profile.total_xp,
+        'available_count': sum(
+            card['status'] == 'available'
+            for card in cards
+        ),
+        'claimed_count': sum(
+            card['status'] == 'claimed'
+            for card in cards
+        ),
+        'earned_count': sum(
+            card['status'] != 'locked'
+            for card in cards
+        ),
+        'milestones': milestones,
+    }
+
+
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def api_rewards(request):
-    if not request.user.is_authenticated:
-        return Response([])
-    rewards = MilestoneReward.objects.filter(user=request.user)
-    return Response(MilestoneRewardSerializer(rewards, many=True).data)
+    data = _reward_payload(request.user)
+    data['csrf_token'] = get_token(request._request)
+
+    return Response(data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def api_claim_reward(request, pk):
+    try:
+        reward, claimed = claim_reward(
+            request.user,
+            pk,
+        )
+
+    except MilestoneReward.DoesNotExist:
+        return Response({
+            'ok': False,
+            'message': 'Reward tidak ditemukan.',
+        }, status=404)
+
+    data = _reward_payload(request.user)
+
+    data.update({
+        'ok': True,
+        'claimed': claimed,
+        'message': (
+            f'Berhasil klaim {reward.xp_amount} XP!'
+            if claimed
+            else 'Reward sudah pernah diklaim.'
+        ),
+    })
+
+    data['csrf_token'] = get_token(request._request)
+
+    return Response(data)
+

@@ -24,4 +24,9 @@ urlpatterns = [
     path('api/challenges/', api_views.api_friend_challenges, name='api_friend_challenges'),
     path('api/challenges/create/', api_views.api_create_challenge, name='api_create_challenge'),
     path('api/rewards/', api_views.api_rewards, name='api_rewards'),
+    path(
+    'api/rewards/<int:pk>/claim/',
+    api_views.api_claim_reward,
+    name='api_claim_reward',
+),
 ]
