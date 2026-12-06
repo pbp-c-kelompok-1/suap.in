@@ -16,6 +16,8 @@ STEP_XP = 10
 MAX_STORED_FREEZES = 2
 MAX_CLAIMS_PER_WEEK = 2
 
+DAY_ABBR = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
 TIERS = [
     (1, 'Pemula Sadar'),
     (10, 'Pejuang Hijau'),
@@ -139,7 +141,42 @@ def claim_streak_freeze(user, today=None):
         profile.save()
     return True, ''
 
+def get_week_summary(user):
+    gp = get_profile(user)
+    today = timezone.localdate()
+    streak = effective_streak(gp, today)
 
+    start = today - timedelta(days=today.weekday())
+    scanned = {
+        timezone.localtime(log.scanned_at).date()
+        for log in FoodLog.objects.filter(user=user, scanned_at__date__gte=start)
+    }
+
+    # Hari yang dilindungi freeze: streak = rangkaian hari berurutan yang berakhir
+    # di last_activity_date (hari freeze ikut dihitung di update_streak),
+    # jadi hari tanpa scan di dalam rangkaian itu pasti hari freeze.
+    covered = set()
+    last = gp.last_activity_date
+    if streak and last:
+        covered = {last - timedelta(days=i) for i in range(gp.current_streak)}
+        # Hari yang terlewat sejak scan terakhir akan ditutup freeze saat scan berikutnya
+        covered |= {last + timedelta(days=i) for i in range(1, (today - last).days)}
+
+    week = {}
+    for i in range(7):
+        d = start + timedelta(days=i)
+        if d in scanned:
+            state = 'done'
+        elif d in covered:
+            state = 'freeze'
+        elif d < today:
+                state = 'missed'
+        else:
+            state = 'empty_day'
+        week[DAY_ABBR[d.weekday()]] = {'state': state, 'is_today': d == today}
+
+    return week
+    
 # ==== Badge/Lencana ====================================================================
 def seedBadges():
     for m in STREAK_MILESTONES:
