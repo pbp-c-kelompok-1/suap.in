@@ -1,5 +1,7 @@
 from django.urls import path
 from . import views
+from django.views.decorators.csrf import csrf_exempt
+from . import mobile_api
 
 app_name = 'challenge'
 
@@ -15,4 +17,13 @@ urlpatterns = [
     path('api/stats/', views.api_stats_view, name='api_stats'),
     path('profile/save/', views.save_profile_view, name='save_profile'),
     path('duels/<uuid:pk>/decline/', views.decline_duel_view, name='challenge_decline'),
+    # --- Endpoint khusus aplikasi mobile (Flutter) ---
+    path('m/data/', mobile_api.mobile_data, name='mobile_data'),
+    path('m/claim-quest/', csrf_exempt(views.claim_quest_view), name='mobile_claim_quest'),
+    path('m/claim-freeze/', csrf_exempt(views.claim_freeze_view), name='mobile_claim_freeze'),
+    path('m/notifications/read/', csrf_exempt(views.notifications_read_view), name='mobile_notif_read'),
+    path('m/notifications/dismiss/', csrf_exempt(views.notification_dismiss_view), name='mobile_notif_dismiss'),
+    path('m/profile/save/', csrf_exempt(views.save_profile_view), name='mobile_save_profile'),
+    path('m/duels/<uuid:pk>/decline/', csrf_exempt(views.decline_duel_view), name='mobile_decline_duel'),
+
 ]
