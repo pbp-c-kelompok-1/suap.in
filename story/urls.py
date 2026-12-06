@@ -23,6 +23,21 @@ urlpatterns = [
     path('api/comics/<int:bab>/', api_views.api_comic_detail, name='api_comic_detail'),
     path('api/challenges/', api_views.api_friend_challenges, name='api_friend_challenges'),
     path('api/challenges/create/', api_views.api_create_challenge, name='api_create_challenge'),
+    path(
+    'api/challenges/<uuid:pk>/accept/',
+    api_views.api_accept_challenge,
+    name='api_accept_challenge',
+),
+path(
+    'api/challenges/<uuid:pk>/cancel/',
+    api_views.api_cancel_challenge,
+    name='api_cancel_challenge',
+),
+path(
+    'api/challenges/<uuid:pk>/refresh/',
+    api_views.api_refresh_challenge,
+    name='api_refresh_challenge',
+),
     path('api/rewards/', api_views.api_rewards, name='api_rewards'),
     path(
     'api/rewards/<int:pk>/claim/',
