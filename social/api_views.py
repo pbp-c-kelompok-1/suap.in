@@ -15,6 +15,13 @@ Daftar endpoint (awalan /social/api/):
     POST friends/request/       {username}        -> kirim permintaan teman          (login)
     POST friends/<id>/respond/  {action}          -> terima / tolak                  (login)
     POST friends/<id>/delete/                     -> unfriend / batalkan permintaan  (login)
+    GET  community/canteens/?range=&faculty=      -> pin kantin di peta Community
+    GET  community/canteens/<id>/posts/?range=&page= -> ringkasan + foto satu kantin
+    POST community/nearest/     {lat, lng, accuracy} -> 3 kantin terdekat + rekomendasi
+    GET  community/my-logs/                       -> log scan milik user (untuk dibagikan) (login)
+    POST community/share/       {photo, log_ids, ...} -> bagikan foto makanan          (login)
+    POST community/posts/<id>/delete/             -> hapus foto milik sendiri          (login)
+    GET  community/posts/<id>/photo/              -> file foto (dipakai photo_url)
 
 Pola tiap view (function-based, sama dengan scanner/api_views.py):
     @api_view([...])            -> fungsi biasa menjadi view DRF; method lain ditolak 405
@@ -22,44 +29,43 @@ Pola tiap view (function-based, sama dengan scanner/api_views.py):
     @permission_classes         -> AllowAny (boleh tamu) atau IsAuthenticated (wajib login -> 403)
     Response(data, status=...)  -> DRF mengubah dict menjadi JSON
 """
+from datetime import timedelta
+
 from django.contrib.auth.models import User
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.templatetags.static import static
+from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from scanner.models import FoodLog
+
+from .community import nearest_canteens
 from .friends import FriendshipError, friend_ids, relation_status, remove, respond, send_request
-from .models import CampusMembership, Friendship, University
+from .models import Canteen, CampusMembership, CommunityPost, Friendship, University
 from .ratelimit import rate_limit
 from .serializers import (
-    CampusChoiceSerializer, CampusRankSerializer, FriendRequestSerializer, FriendResponseSerializer,
-    FriendRowSerializer, LeaderboardRowSerializer, PendingRequestSerializer, SearchResultSerializer,
-    UniversitySerializer, first_error,
+    CampusChoiceSerializer, CampusRankSerializer, CanteenPinSerializer, CommunityPostSerializer,
+    CommunityShareSerializer, FriendRequestSerializer, FriendResponseSerializer, FriendRowSerializer,
+    LeaderboardRowSerializer, NearestSerializer, PendingRequestSerializer, SearchResultSerializer,
+    ShareableLogSerializer, UniversitySerializer, first_error,
 )
-from .services import carbon_leaderboard, leaderboard_rows, min_scans, month_start, ranked_campuses
+from .services import (
+    canteen_pins, canteen_posts, carbon_leaderboard, leaderboard_rows, min_scans, month_start, ranked_campuses,
+)
+from suap_in.api_auth import MobileSessionAuthentication
+
 from .views import LEADERBOARD_TABS, SEARCH_LIMIT
 
 
-class MobileSessionAuthentication(SessionAuthentication):
-    """Login lewat session cookie (sama dengan situs web), TANPA cek token CSRF.
-
-    Aplikasi Flutter (pbp_django_auth / CookieRequest) mengirim cookie `sessionid` setelah login,
-    tetapi tidak mengirim token CSRF seperti form HTML. SessionAuthentication bawaan DRF akan
-    menolak POST seperti itu (403 "CSRF Failed"), jadi pengecekan CSRF dimatikan HANYA untuk
-    endpoint API ini. Situs web (views.py) tetap memakai CSRF seperti biasa.
-
-    Kenapa tetap aman: cookie session Django memakai SameSite=Lax, sehingga browser tidak
-    mengirim cookie itu dalam POST yang datang dari situs lain (inti serangan CSRF).
-    """
-
-    def enforce_csrf(self, request):
-        return  # sengaja tidak melakukan apa-apa
-
-
+# MobileSessionAuthentication: login lewat session cookie tanpa token CSRF.
+# Penjelasan lengkapnya ada di suap_in/api_auth.py (dipakai semua modul lewat settings).
 # Dipakai di semua endpoint supaya cara login-nya seragam.
 AUTH = [MobileSessionAuthentication]
 
@@ -235,3 +241,136 @@ def api_friend_delete(request, pk):
     """Delete: unfriend / batalkan permintaan yang dikirim. Cek kepemilikan ada di friends.remove."""
     friendship = get_object_or_404(Friendship, pk=pk)
     return run_action(lambda: remove(friendship, request.user))
+
+
+# ---------- Community (peta kantin) ----------
+
+RANGES = ('today', 'week', 'all')
+
+
+def clean_range(request, default='all'):
+    """Nilai ?range= yang aneh dikembalikan ke nilai bawaan."""
+    value = request.query_params.get('range', default)
+    return value if value in RANGES else default
+
+
+def photo_url(request, post):
+    """URL foto yang bisa dibuka aplikasi (alamat lengkap https://...).
+
+    Foto data awal (seed) adalah file static. Foto upload dilayani lewat endpoint
+    community/posts/<id>/photo/ supaya tetap tampil walau server tidak melayani folder media/.
+    """
+    if post.seed_image:
+        return request.build_absolute_uri(static(post.seed_image))
+    if post.photo:
+        return request.build_absolute_uri(reverse('social:api_post_photo', args=[post.pk]))
+    return ''
+
+
+@api_view(['GET'])
+@authentication_classes(AUTH)
+@permission_classes([AllowAny])
+def api_community_canteens(request):
+    """Pin semua kantin aktif + daftar fakultas untuk filter. Sama dengan views.api_canteens."""
+    range_key = clean_range(request)
+    faculty = request.query_params.get('faculty', '').strip()
+    faculties = (Canteen.objects.filter(is_active=True).order_by('faculty')
+                 .values_list('faculty', flat=True).distinct())
+    return Response({
+        'range': range_key,
+        'faculty': faculty,
+        'faculties': list(faculties),
+        'canteens': CanteenPinSerializer(canteen_pins(range_key, faculty), many=True).data,
+    })
+
+
+@api_view(['GET'])
+@authentication_classes(AUTH)
+@permission_classes([AllowAny])
+def api_community_posts(request, pk):
+    """Ringkasan + satu halaman foto (20 per halaman) untuk panel kantin."""
+    canteen = get_object_or_404(Canteen, pk=pk, is_active=True)   # kantin nonaktif -> 404
+    try:
+        page = max(1, int(request.query_params.get('page', 1)))
+    except ValueError:
+        page = 1
+    data = canteen_posts(canteen, clean_range(request), page)
+    # Lengkapi tiap foto: URL lengkap + penanda "foto milikku" (untuk tombol hapus).
+    posts = CommunityPost.objects.in_bulk([p['id'] for p in data['posts']])
+    me = request.user.pk if request.user.is_authenticated else None
+    for p in data['posts']:
+        post = posts[p['id']]
+        p['photo_url'] = photo_url(request, post)
+        p['is_mine'] = post.user_id == me
+    data['posts'] = CommunityPostSerializer(data['posts'], many=True).data
+    return Response(data)
+
+
+@rate_limit('nearest', limit=20)
+@api_view(['POST'])
+@authentication_classes(AUTH)
+@permission_classes([AllowAny])
+def api_community_nearest(request):
+    """3 kantin terdekat dari koordinat GPS. Koordinat tidak disimpan."""
+    serializer = NearestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return fail(first_error(serializer))
+    v = serializer.validated_data
+    return Response(nearest_canteens(v['lat'], v['lng'], v.get('accuracy')))
+
+
+@api_view(['GET'])
+@authentication_classes(AUTH)
+@permission_classes([IsAuthenticated])
+def api_community_my_logs(request):
+    """Log scan 7 hari terakhir milik user, untuk dipilih saat membagikan foto."""
+    since = timezone.now() - timedelta(days=7)
+    logs = (FoodLog.objects.filter(user=request.user, scanned_at__gte=since)
+            .select_related('food_item')
+            .annotate(share_count=Count('community_posts'))
+            .order_by('-scanned_at')[:30])
+    return Response(ShareableLogSerializer(logs, many=True).data)
+
+
+@rate_limit('community_share', limit=10)
+@api_view(['POST'])
+@authentication_classes(AUTH)
+@permission_classes([IsAuthenticated])
+def api_community_share(request):
+    """Create CommunityPost dari aplikasi: foto + log scan + lokasi + nama + harga."""
+    serializer = CommunityShareSerializer(data=request.data, context={'user': request.user})
+    if not serializer.is_valid():
+        return fail(first_error(serializer))
+    post = serializer.save()
+    where = post.canteen.name if post.canteen else post.custom_location
+    return ok(f'Foto makananmu sudah tampil di Community ({where}).', http_status=status.HTTP_201_CREATED,
+              post={'id': post.pk, 'canteen': post.canteen_id, 'photo_url': photo_url(request, post)})
+
+
+@rate_limit('community_delete', limit=20)
+@api_view(['POST'])
+@authentication_classes(AUTH)
+@permission_classes([IsAuthenticated])
+def api_community_delete(request, pk):
+    """Delete: hapus foto milik sendiri (cek kepemilikan)."""
+    post = get_object_or_404(CommunityPost, pk=pk)
+    if post.user_id != request.user.pk:
+        return fail('Kamu hanya bisa menghapus foto milikmu sendiri.', status.HTTP_403_FORBIDDEN)
+    if post.photo:
+        post.photo.delete(save=False)   # hapus juga file fotonya dari penyimpanan
+    post.delete()
+    return ok('Foto berhasil dihapus dari Community.')
+
+
+def api_post_photo(request, pk):
+    """File foto post (bukan DRF karena membalas gambar, bukan JSON).
+
+    Hanya foto yang tampil di Community (dibagikan & tidak disembunyikan admin) yang bisa dibuka.
+    """
+    post = get_object_or_404(CommunityPost, pk=pk, is_shared=True, is_hidden=False)
+    if not post.photo:
+        raise Http404
+    try:
+        return FileResponse(post.photo.open('rb'), content_type='image/jpeg')
+    except FileNotFoundError:
+        raise Http404
