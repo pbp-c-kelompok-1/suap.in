@@ -140,3 +140,10 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Suap.in <noreply@suap
 # Hanya localhost yang diizinkan, dan cookie login boleh ikut (CORS_ALLOW_CREDENTIALS).
 CORS_ALLOWED_ORIGIN_REGEXES = [r'^http://(localhost|127\.0\.0\.1)(:\d+)?$']
 CORS_ALLOW_CREDENTIALS = True
+
+# Semua endpoint Django REST Framework mengenali user lewat session cookie (hasil login di
+# /auth/api/login/). Versi ini tidak mewajibkan token CSRF karena aplikasi mobile tidak
+# punya form HTML; lihat penjelasan di suap_in/api_auth.py.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['suap_in.api_auth.MobileSessionAuthentication'],
+}
