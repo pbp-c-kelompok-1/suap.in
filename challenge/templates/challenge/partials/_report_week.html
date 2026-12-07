@@ -1,10 +1,10 @@
 <li class="rh-item{% if not w.has_data %} none{% endif %}" data-week="{{ w.start|date:'Y-m-d' }}">
   <div class="rh-top">
     <span class="rh-date">{% if w.start.month == w.end.month %}{{ w.start|date:"j" }}–{{ w.end|date:"j M Y" }}{% else %}{{ w.start|date:"j M" }} – {{ w.end|date:"j M Y" }}{% endif %}</span>
-    {% if w.has_data %}<b class="rh-kg">{{ w.total_kg|floatformat:1 }} kg CO₂</b>{% else %}<span class="rh-kg muted">Tidak ada scan</span>{% endif %}
+    {% if w.has_data %}<b class="rh-kg">{{ w.total_kg|floatformat:1 }} kg CO₂</b>{% endif %}
   </div>
   {% if w.has_data %}
-  
+
 <div class="rh-bar" aria-hidden="true">
     <i style="width: {{ w.bar }}%;"></i>
 </div>
@@ -17,10 +17,9 @@
     </span>
     {% endif %}
   </div>
-  {% endif %}
   <details class="rh-detail">
     <summary>Lihat rincian minggu ini</summary>
-    <ul class="rh-days">
+    <ul class="rh-dlist">
       {% for d in w.days %}
       <li class="{% if not d.has_data %}no-scan{% elif d.over_budget %}over{% endif %}">
         <span>{{ d.date|date:"D, j M" }}</span>
@@ -34,4 +33,7 @@
       {% endfor %}
     </ul>
   </details>
+  {% else %}
+  <p class="rh-none-msg">Belum ada scan di minggu ini. Yuk mulai lagi, setiap scan membantu memantau jejak karbonmu.</p>
+  {% endif %}
 </li>

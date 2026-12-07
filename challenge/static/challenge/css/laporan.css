@@ -197,3 +197,15 @@ a.tab{text-decoration:none;display:inline-flex;align-items:center}
 .rh-rank.muted{color:var(--text-2)}
 .rh-detail .rh-chip{display:inline-block;margin:8px 0 0}
 .rank-link{display:inline-block;margin:2px 0 8px;font-weight:800;color:var(--cta);font-size:.9rem}
+/* TEMPEL di PALING BAWAH challenge/static/challenge/css/laporan.css */
+/* Rincian harian minggu lalu: daftar ke bawah (bukan 7 kolom yang memampat) */
+.rh-dlist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.rh-dlist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;
+  padding:8px 12px;border-radius:12px;background:var(--surface);font-weight:700}
+.rh-dlist li small{flex-basis:100%;text-align:right;color:var(--text-2);font-weight:700;font-size:.78rem}
+.rh-dlist li.no-scan{opacity:.7}
+.rh-dlist li.no-scan small{flex-basis:auto}
+.rh-dlist li.over b{color:var(--danger)}
+.rh-detail summary{cursor:pointer;font-weight:800;color:var(--cta);padding:2px 0}
+/* Minggu tanpa scan: satu kalimat ramah saja */
+.rh-none-msg{margin:6px 0 0;font-size:.9rem;font-weight:700;color:var(--text-2);line-height:1.45}
