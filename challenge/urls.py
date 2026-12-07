@@ -2,6 +2,9 @@ from django.urls import path
 from . import views
 from django.views.decorators.csrf import csrf_exempt
 from . import mobile_api
+from django.views.decorators.csrf import csrf_exempt
+ 
+from . import api_views, mobile_api, views
 
 app_name = 'challenge'
 
