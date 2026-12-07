@@ -85,7 +85,7 @@ Generasi daily challenge otomatis (3 challenge/hari berdasarkan kebiasaan user),
 - Weekly Report Page — recap total CO₂, perbandingan minggu lalu, proyeksi tahunan, ranking
 - Notifikasi Page — pusat notifikasi streak, challenge, dan leaderboard
 
-### 6. Social + Story (`gamification`)
+### 6. Story Progression + 1v1 Challenge (`story`)
 PIC: Nasywa Namira Suhendro
 story progression (unlock komik digital per level range), milestone rewards, friend system, 1v1 Friend Challenge, share stats ke Instagram Story.
 - Story Page — episode komik digital yang unlock per range level
@@ -212,16 +212,18 @@ story progression (unlock komik digital per level range), milestone rewards, fri
 ```
 suap-in/
 ├── suap_in/          # Django project (settings, urls, wsgi)
-├── authentication/   # Modul auth + profil + avatar (PIC: Ziad)
-├── scanner/          # Modul FoodScan AI + carbon log (PIC: Nami)
-├── gamification/     # Modul gamifikasi + XP + story (PIC: Acan)
-├── social/           # Modul social + leaderboard (PIC: Iqbal)
-├── challenge/        # Modul challenge + weekly report (PIC: Nisa)
+├── authentication/   # Modul auth + profil + avatar (PIC: Syahid Arkan)
+├── scanner/          # Modul FoodScan AI + carbon log (PIC: Syahid Arkan)
+├── gamification/     # Modul streak + level & XP + badges (PIC: Muhammad Ziad Ayyash)
+├── social/           # Modul leaderboard + campus war + friends (PIC: Muhammad Iqbal)
+├── challenge/        # Modul daily challenge + weekly report + notifikasi (PIC: Annisa Saskya Aulia)
+├── story/            # Modul komik digital + milestone rewards + 1v1 challenge (PIC: Nasywa Namira Suhendro)
 ├── templates/        # Shared HTML templates (base.html, navbar, footer)
 ├── static/           # CSS, JS, images
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml  # CI/CD auto-deploy ke PWS
+│       ├── ci.yml      # CI: Django system checks & automated test suite
+│       └── deploy.yml  # CD: Auto-deploy ke PWS
 ├── requirements.txt
 ├── manage.py
 └── README.md
@@ -234,12 +236,13 @@ suap-in/
 - AI Layer 1: TensorFlow + EfficientNet (fine-tuned)
 - AI Layer 2: Groq Llama 3.2 Vision
 - AI Layer 3: Gemini 1.5 Flash
-- Frontend: Django Templates + Tailwind CSS + Vanilla JS
+- Frontend: Django Templates + CSS + Vanilla JS
 - Deployment: PWS (Pacil Web Service)
-- Version Control: GitHub Organization (`pbp-c-kelompok-1`)
+- Version Control & CI/CD: GitHub Organization (`pbp-c-kelompok-1`) + GitHub Actions
 
 Total biaya infrastruktur: Rp 0
 
+<<<<<<< HEAD
 ## 🤖 Deklarasi Penggunaan Generative AI
 ### Pengembangan Modul Challenge (`challenge`)
 
@@ -248,6 +251,72 @@ Total biaya infrastruktur: Rp 0
 ### 1. Pemanfaatan AI dalam Proses Pengembangan
 
 Selama mengerjakan modul Challenge pada aplikasi Suap.in, saya memanfaatkan ChatGPT dan Claude Ai sebagai salah satu sumber bantuan dalam memahami permasalahan teknis dan mengembangkan fungsionalitas aplikasi. Penggunaannya tidak terbatas pada pembuatan potongan kode, tetapi juga mencakup diskusi mengenai pendekatan implementasi, pemeriksaan kesalahan, dan evaluasi hasil pengembangan.
+=======
+## 🤖 Deklarasi Penggunaan AI
+
+Dalam pengembangan proyek tengah semester **Suap.in**, kelompok kami memanfaatkan alat bantu kecerdasan buatan (*Generative AI / Large Language Models*) seperti **Google Gemini**, **Claude**, dan **ChatGPT** dengan ketentuan dan rincian penggunaan sebagai berikut:
+
+1. **Perancangan & Brainstorming**: Digunakan untuk eksplorasi ide arsitektur gamifikasi makanan Indonesia, skenario alur pengguna (*user flow*), serta perancangan relasi antar-model.
+2. **Pengembangan & Debugging**: Digunakan sebagai asisten pemrograman (*pair programming*) untuk membantu penulisan kode *boilerplate*, perbaikan pesan error, penanganan *edge cases*, dan optimasi kueri Django ORM.
+3. **Pengujian (*Automated Testing*)**: Digunakan untuk membantu menyusun skenario *unit test* dan *integration test* guna memverifikasi keandalan fungsionalitas CRUD, alur notifikasi, dan integrasi antar-modul.
+4. **Dokumentasi & Konsultasi Teknis**: Digunakan untuk merapikan draf dokumentasi teknis dan referensi API publik.
+
+> **Pernyataan Integritas**: Seluruh baris kode, arsitektur, dan logika bisnis yang dihasilkan atau disarankan oleh kecerdasan buatan telah ditinjau, dipahami, dimodifikasi, disesuaikan dengan kebutuhan proyek PBP Gasal 2026/2027, serta diuji secara langsung oleh seluruh anggota tim. Kelompok kami bertanggung jawab penuh atas substansi, orisinalitas, dan fungsionalitas aplikasi yang diserahkan.
+
+---
+
+### Modul Gamifikasi + XP + Level (`gamification`)
+**PIC: Muhammad Ziad Ayyash**
+
+#### Alat dan cakupan penggunaan
+
+Saya menggunakan **Claude - Sonnet 5.5 (Free Plan)** selama pengembangan modul ini untuk membantu merancang alur fitur, menghasilkan kode, memperbaiki error, menyusun pengujian, dan mempelajari implementasinya. Penggunaan AI mencakup logika backend dan frontend, bukan hanya penulisan komentar atau perapian kode.
+
+Bantuan AI digunakan pada bagian berikut:
+
+| Bagian | Bentuk bantuan AI |
+| --- | --- |
+| Models | Memberikan ide untuk membuat `UserBadge` untuk merepresentasikan *ownership* suatu pengguna terhadap suatu `Badge`, menyarankan untuk menambahkan field data yang berkaitan dengan freeze streak pada `GameProfile`, serta menambah restriksi level pada `GameProfile` dan menambah constraints pada `UserBadge` |
+| Views | Membantu menyusun *services* yang dibutuhkan modul, serta membantu menyusun context yang dibutuhkan view streak dan level |
+| Template | Membantu memberikan desain awal untuk halaman streak, level, dan form untuk badge |
+| Form | - |
+| Interaktivitas sisi klien | Membantu mengimplementasikan fitur filter, sort, dan delete pada halaman badge |
+| Pengujian | Membantu menyusun skenario dan kode unit test untuk *service* milik gamifikasi dan tampilan halaman |
+
+#### Strategi penggunaan prompt
+
+Prompt diberikan secara bertahap per fitur dengan menyertakan konteks proyek dan file. Untuk *bugfixing*, saya meminta AI untuk menjelaskan cara kerja bagian kode yang ia ubah, serta alasan mengapa menggunakan pendekatan tersebut.
+
+Saya juga meminta tolong AI untuk meringkas dan menjelaskan fitur yang ditambahkan oleh anggota kelompok lain supaya bisa mengintegrasikan fitur yang mereka implementasi dengan fitur-fitur gamifikasi.
+
+#### Keterbatasan AI dan perbaikan selama pengerjaan
+
+Beberapa masalah yang ditemukan selama pengerjaan adalah:
+
+1. **Desain tidak mempertimbangkan base.** Beberapa desain awal halaman memiliki berbagai macam ketidaksesuaian akibat AI menggunakan nama class yang konflik dengan CSS yang sudah disediakan base.
+2. **Membuat suatu file besar monolitik.** Sejumlah desain html yang diberikan menyantumkan semua elemen di dalam satu file html daripada memisahkannya menjadi bagian-bagian seperti file css tersendiri dan partial html.
+3. **Ketidaksesuaian implementasi minggu pada halaman streak.** Pada halaman streak, AI menampilkan aktivitas 7 hari kebelakang. Seharusnya menampilkan hari-hari dalam seminggu secara terurut.
+4. **Memasukkan data yang tidak ada ke dalam context view.** Dalam membantu menulis context untuk suatu view, AI menggunakan fungsi, data, dan field yang tidak ada/belum diimplementasi.
+
+Perbaikan tersebut dilakukan melalui perubahan file baik secara manual maupun dengan bantuan arahan AI. Saya tidak menganggap seluruh saran awal AI sudah benar tanpa perlu dicoba atau disesuaikan.
+
+#### Validasi dan tanggung jawab
+
+Kode diterapkan secara bertahap pada branch pengembangan, kemudian diperiksa melalui pengujian lokal, pengecekan tampilan browser, dan pemeriksaan pesan error. Perubahan dikirim melalui commit dan pull request untuk digabungkan dengan pekerjaan anggota kelompok lainnya.
+
+Pengujian yang dilakukan membantu memeriksa perilaku fitur, tetapi tidak menjadi jaminan bahwa seluruh kemungkinan masalah telah tercakup. Keberhasilan tampilan di lingkungan lokal juga tidak langsung membuktikan bahwa konfigurasi dan data pada server deployment sudah sesuai.
+
+Saya menggunakan penjelasan AI sebagai pendamping untuk mempelajari alur kode dan melakukan penyesuaian implementasi. Tanggung jawab atas kode, konten, dan perubahan yang saya sertakan dalam proyek tetap berada pada saya sebagai pengembang modul.
+
+---
+
+### Modul Challenge & Notifikasi (`challenge`)
+**PIC: Annisa Saskya Aulia**
+
+#### 1. Pemanfaatan AI dalam Proses Pengembangan
+
+Selama mengerjakan modul Challenge pada aplikasi Suap.in, saya memanfaatkan **ChatGPT** dan **Claude** sebagai salah satu sumber bantuan dalam memahami permasalahan teknis dan mengembangkan fungsionalitas aplikasi. Penggunaannya tidak terbatas pada pembuatan potongan kode, tetapi juga mencakup diskusi mengenai pendekatan implementasi, pemeriksaan kesalahan, dan evaluasi hasil pengembangan.
+>>>>>>> origin/master
 
 Beberapa pekerjaan yang melibatkan bantuan AI antara lain:
 
@@ -259,7 +328,11 @@ Beberapa pekerjaan yang melibatkan bantuan AI antara lain:
 - **Pengembangan tampilan aplikasi:** Memanfaatkan AI untuk membantu menulis dan menyesuaikan komponen HTML, CSS, dan JavaScript agar interaksi pada halaman Challenge dapat berjalan sesuai rancangan.
 - **Pemeriksaan kualitas kode:** Meminta bantuan dalam menyusun pengujian, membaca traceback, memahami perilaku fungsi, dan menemukan kemungkinan masalah pada hubungan antarmodul.
 
+<<<<<<< HEAD
 ### 2. Cara AI Digunakan Selama Pengerjaan
+=======
+#### 2. Cara AI Digunakan Selama Pengerjaan
+>>>>>>> origin/master
 
 Penggunaan ChatGPT dilakukan dengan pendekatan diskusi dua arah. Saya terlebih dahulu menjelaskan fitur yang ingin dibuat atau kendala yang sedang dihadapi, kemudian memberikan informasi pendukung seperti struktur folder, isi file terkait, potongan kode, maupun hasil yang muncul ketika aplikasi dijalankan.
 
@@ -269,6 +342,7 @@ Saya juga menggunakan AI untuk membandingkan beberapa alternatif penyelesaian ma
 
 Dalam beberapa kasus, saya meminta perubahan dilakukan secara spesifik pada modul Challenge. Hal ini penting karena proyek dikembangkan secara berkelompok dan setiap anggota memiliki bagian pengerjaan masing-masing. Oleh sebab itu, saya perlu memastikan perubahan tidak mengganggu pekerjaan anggota lain.
 
+<<<<<<< HEAD
 ### 3. Contoh Permasalahan yang Melibatkan Bantuan AI
 
 Selama proses pengembangan, terdapat beberapa situasi ketika solusi awal belum memberikan hasil yang diharapkan. Beberapa di antaranya adalah:
@@ -291,11 +365,34 @@ Pengujian terhadap sistem badge menunjukkan bahwa beberapa pencapaian belum terc
 
 **e. Ketidakkonsistenan periode laporan**
 
+=======
+#### 3. Contoh Permasalahan yang Melibatkan Bantuan AI
+
+Selama proses pengembangan, terdapat beberapa situasi ketika solusi awal belum memberikan hasil yang diharapkan. Beberapa di antaranya adalah:
+
+**a. Halaman Challenge tidak dapat ditampilkan**  
+Setelah melakukan perubahan pada JavaScript, halaman Challenge sempat hanya menampilkan halaman kosong. Pemeriksaan melalui browser Console menunjukkan adanya masalah pada proses import fungsi `markGone` dari `state.js` oleh `notifikasi.js`. Saya menggunakan bantuan ChatGPT untuk memahami penyebab error tersebut, kemudian memeriksa kembali fungsi yang tersedia dan menyesuaikan pemanggilannya.
+
+**b. Riwayat migration tidak sesuai dengan kondisi database**  
+Ketika menambahkan perubahan pada model Challenge, Django sempat mengalami konflik karena terdapat tabel yang sudah tersedia di database tetapi belum tercatat sesuai dengan nama migration yang digunakan. Saya meminta bantuan untuk memahami hubungan antara file migration dan catatan migration pada database. Setelah itu, saya memeriksa hasil `showmigrations`, menyesuaikan nama file, dan memperbaiki dependency antarmigration.
+
+**c. Kesalahan dalam pembentukan notifikasi**  
+Pada salah satu proses pengembangan notifikasi, aplikasi menghasilkan `NameError` karena variabel `since` belum didefinisikan ketika digunakan dalam fungsi `build_notifications`. ChatGPT membantu menelusuri bagian kode yang berkaitan dengan error tersebut. Saya kemudian menyesuaikan logika fungsi berdasarkan konteks program yang sebenarnya.
+
+**d. Hasil pengujian reward belum sesuai**  
+Pengujian terhadap sistem badge menunjukkan bahwa beberapa pencapaian belum tercatat sebagaimana mestinya. Selain itu, terdapat pemanggilan fungsi `ensure_badges` yang belum sesuai dengan fungsi yang tersedia pada modul gamifikasi. Saya menggunakan AI untuk membantu menganalisis hubungan antara proses scan, pemberian XP, dan pencatatan badge. Hasil analisis tersebut kemudian menjadi dasar untuk pemeriksaan dan perbaikan kode.
+
+**e. Ketidakkonsistenan periode laporan**  
+>>>>>>> origin/master
 Dalam pengembangan laporan mingguan, ditemukan bahwa pembagian periode laporan perlu diselaraskan dengan periode leaderboard. Saya mendiskusikan logika perhitungan tanggal dengan ChatGPT agar laporan menggunakan rentang minggu yang tetap, bukan sekadar menghitung tujuh hari ke belakang dari tanggal pengguna membuka halaman.
 
 Permasalahan-permasalahan tersebut memperlihatkan bahwa jawaban AI tidak selalu dapat langsung diterapkan. Diperlukan pemeriksaan tambahan terhadap kode dan hasil eksekusi untuk memastikan solusi yang digunakan benar-benar menyelesaikan masalah.
 
+<<<<<<< HEAD
 ### 4. Pemeriksaan Hasil dan Evaluasi
+=======
+#### 4. Pemeriksaan Hasil dan Evaluasi
+>>>>>>> origin/master
 
 Setiap perubahan yang dibantu oleh AI tetap melalui proses pemeriksaan sebelum digunakan dalam proyek. Saya menjalankan aplikasi secara lokal untuk melihat apakah fitur bekerja sebagaimana mestinya, memeriksa tampilan melalui browser, dan menggunakan perintah pengujian Django untuk mengevaluasi perilaku kode.
 
@@ -303,7 +400,11 @@ Pengujian juga membantu menemukan masalah yang tidak terlihat hanya dari pemerik
 
 Apabila ditemukan kegagalan, saya tidak langsung menganggap hasil AI sebagai solusi akhir. Saya memeriksa kembali bagian yang bermasalah, memberikan hasil pengujian kepada AI sebagai konteks tambahan, lalu melakukan penyesuaian berdasarkan kondisi proyek.
 
+<<<<<<< HEAD
 ### 5. Pernyataan Tanggung Jawab
+=======
+#### 5. Pernyataan Tanggung Jawab
+>>>>>>> origin/master
 
 ChatGPT dan Claude digunakan sebagai sarana pendukung selama proses belajar dan pengembangan modul Challenge. Penggunaan AI membantu mempercepat pencarian solusi teknis sekaligus memberikan penjelasan mengenai bagian kode yang belum saya pahami.
 
@@ -311,6 +412,158 @@ Meskipun demikian, keputusan mengenai penggunaan suatu solusi, penyesuaian kode 
 
 Dengan demikian, saya bertanggung jawab atas perubahan dan kontribusi yang saya berikan pada modul Challenge dalam proyek Suap.in.
 
+<<<<<<< HEAD
 **PBP C — Fakultas Ilmu Komputer, Universitas Indonesia — Semester Gasal 2026/2027**
 
 PBP C — Fasilkom UI — Semester Gasal 2026/2027
+=======
+---
+
+### Modul Story Progression + 1v1 Challenge (`story`)
+**PIC: Nasywa Namira Suhendro**
+
+#### Alat dan cakupan penggunaan
+
+Saya menggunakan **ChatGPT** selama pengembangan modul ini untuk membantu merancang alur fitur, menghasilkan kode, memperbaiki error, menyusun pengujian, dan mempelajari implementasinya. Penggunaan AI mencakup logika backend dan frontend, bukan hanya penulisan komentar atau perapian kode.
+
+Bantuan AI digunakan pada bagian berikut:
+
+| Bagian | Bentuk bantuan AI |
+| --- | --- |
+| Story/Comic | Membantu menyusun model, URL, view, dan template untuk daftar serta pembaca komik; pencarian dan penyaringan bab; pembatasan akses berdasarkan level; serta pengelolaan bab dan halaman oleh pengguna staff. |
+| Konten cerita | Membantu menyusun judul, narasi, dialog, dan ilustrasi cerita yang mengikuti perjalanan makanan serta tema jejak karbon. |
+| Data awal komik | Membantu menyiapkan data JSON dan data migration untuk memasukkan konten awal ke database. |
+| Milestone Rewards | Membantu menyusun syarat milestone level dan streak, pencatatan reward, tampilan progres, serta proses klaim dan pemberian XP dengan pencegahan klaim berulang. |
+| Tantangan 1v1 | Membantu menyusun alur pembuatan, penerimaan, pembatalan, dan pembaruan tantangan; penentuan periode pertandingan; perhitungan skor berdasarkan catatan makanan; serta penyimpanan hasil akhir. |
+| Antarmuka dan AJAX | Membantu menulis HTML, CSS, dan JavaScript untuk tampilan modul serta pembaruan bagian halaman melalui fetch dan respons JSON. |
+| Pengujian | Membantu menyusun skenario dan kode unit test untuk akses pengguna, pembatasan level, klaim reward, perubahan status tantangan, serta perhitungan hasil pertandingan. |
+| Penyesuaian visual | Membantu memasang aset maskot pada beberapa tampilan aplikasi dan menyusun ulang halaman Story menjadi layer desain yang dapat diedit di Figma berdasarkan screenshot. |
+
+#### Strategi penggunaan prompt
+
+Prompt diberikan secara bertahap per fitur dengan menyertakan konteks proyek, potongan kode, struktur file, screenshot tampilan, atau pesan error yang sedang terjadi. Saya meminta kode yang mudah dibaca, penjelasan lokasi perubahan file, langkah implementasi yang berurutan, dan komentar yang membantu menjelaskan fungsi kode.
+
+Saya juga meminta agar pendekatan implementasi disesuaikan dengan pola yang dipelajari dalam tutorial PBP. Penjelasan tambahan diminta ketika terdapat istilah, alur, atau bagian kode yang belum saya pahami.
+
+Ketika hasil implementasi belum sesuai, saya mengirimkan kembali hasil pengujian, screenshot, atau pesan error sebagai konteks untuk memperbaiki jawaban sebelumnya. Dengan demikian, implementasi berkembang melalui beberapa iterasi.
+
+#### Keterbatasan AI dan perbaikan selama pengerjaan
+
+Saran AI tidak selalu langsung sesuai dengan kondisi repository maupun lingkungan deployment. Beberapa masalah yang ditemukan selama pengerjaan adalah:
+
+1. **Perbedaan database lokal dan deployment.** Halaman Story di server sempat tidak menampilkan bab meskipun kode dan template sudah tersedia. Dari proses pemeriksaan, pengiriman kode saja belum cukup untuk menyediakan isi database. Perbaikannya dilakukan dengan menambahkan data migration untuk konten awal komik, yang perlu dijalankan pada database deployment.
+2. **Ketidaksesuaian nama migration.** Salah satu instruksi menggunakan nama file migration yang tidak sesuai dengan file dalam repository. Nama file diperiksa kembali dan instruksi disesuaikan dengan struktur migration yang sebenarnya.
+3. **Ketidaksesuaian import JavaScript.** Setelah perubahan fungsi pemasangan maskot, halaman sempat kosong karena `notifikasi.js` masih mengimpor `avatarSvg`, sementara fungsi tersebut sudah tidak diekspor dari `mascot.js`. Pesan error diperiksa melalui browser Console, kemudian import dan pemanggilan fungsi disesuaikan menjadi `mountMascot`.
+4. **Pengaruh data awal terhadap pengujian.** Penambahan konten melalui migration memengaruhi pengujian yang mengasumsikan database cerita kosong. Setup pada pengujian terkait disesuaikan dengan membersihkan data cerita di database pengujian sebelum membuat data uji.
+
+Perbaikan tersebut dilakukan melalui perubahan file secara manual dengan bantuan arahan AI. Saya tidak menganggap seluruh saran awal AI sudah benar tanpa perlu dicoba atau disesuaikan.
+
+#### Validasi dan tanggung jawab
+
+Kode diterapkan secara bertahap pada branch pengembangan, kemudian diperiksa melalui pengujian lokal, pengecekan tampilan browser, dan pemeriksaan pesan error. Perubahan dikirim melalui commit dan pull request untuk digabungkan dengan pekerjaan anggota kelompok lainnya.
+
+Pengujian yang dilakukan membantu memeriksa perilaku fitur, tetapi tidak menjadi jaminan bahwa seluruh kemungkinan masalah telah tercakup. Keberhasilan tampilan di lingkungan lokal juga tidak langsung membuktikan bahwa konfigurasi dan data pada server deployment sudah sesuai.
+
+Saya menggunakan penjelasan AI sebagai pendamping untuk mempelajari alur kode dan melakukan penyesuaian implementasi. Tanggung jawab atas kode, konten, dan perubahan yang saya sertakan dalam proyek tetap berada pada saya sebagai pengembang modul.
+
+---
+
+### Modul Authentication & Profil (`authentication`) + AI Food Scanner (`scanner`)
+**PIC: Syahid Arkan Fashihurrohman**
+
+#### Alat dan cakupan penggunaan
+
+Dalam pengembangan modul Authentication, Profile, dan Scanner AI, saya memanfaatkan **Google Gemini 1.5 Flash** dan **Claude Code** untuk mendesain arsitektur hybrid model scan makanan (integrasi dataset Open Food Facts, rule-based CO2 calculation, dan fallback visual recognition), serta menyusun autentikasi session dan middleware proteksi rute.
+
+Bantuan AI digunakan pada bagian berikut:
+
+| Bagian | Bentuk bantuan AI |
+| --- | --- |
+| Models | Membantu menyusun model `FoodLog`, `UserProfile`, dan `FoodItem` dengan penghitungan emisi CO2 berbasis gramasi dan kategori bahan makanan Indonesia. |
+| Views & Services | Membantu merancang pipeline scanning multi-layer (Open Food Facts API parser, visual feature extraction, dan fallback heuristic estimate). |
+| Forms & Validation | Membantu menyusun form registrasi, edit profil, dan custom validator untuk input porsi gramasi makanan agar mencegah invalid negative numbers. |
+| Pengujian & CI/CD | Membantu menyusun GitHub Actions workflow untuk automated testing dan lint check serta unit test coverage > 90%. |
+
+#### Strategi penggunaan prompt
+
+Prompt diberikan secara modular dan berbasis spesifikasi fungsi teknis. Untuk logika kalkulasi CO2, saya menyediakan rumus emisi dan menanyakan bagaimana mengoptimalkan query agregasi dengan Django ORM (`annotate`, `aggregate`).
+
+#### Keterbatasan AI dan perbaikan selama pengerjaan
+
+1. **API Open Food Facts Rate Limit & Timeout.** AI awalnya menyarankan pemanggilan API eksternal secara langsung tanpa caching atau fallback. Hal ini menyebabkan error saat koneksi lambat. Solusinya, saya menambahkan server-side caching dan migrasi data awal 55 makanan populer Indonesia sebagai offline fallback.
+2. **Penanganan Timezone.** AI awalnya menggunakan `datetime.now()` alih-alih `django.utils.timezone.now()`, yang memunculkan warning naive datetime. Seluruh pemanggilan datetime diperbaiki secara manual ke `timezone.now()`.
+
+#### Validasi dan tanggung jawab
+
+Seluruh implementasi diuji menggunakan unit testing otomatis (`test_auth.py`, `test_scanner.py`), integrasi lokal, serta verifikasi deployment di Pacil Web Service (PWS). Tanggung jawab penuh atas kode dan keamanan modul berada pada pengembang.
+
+---
+
+### Modul Social, Leaderboard & Campus War (`social`)
+**PIC: Muhammad Iqbal**
+
+#### Alat dan cakupan penggunaan
+
+Pengembangan modul Social memanfaatkan **Claude** dan **ChatGPT** untuk membantu merancang sistem leaderboard dinamis berbasis average CO2 per scan, optimasi AJAX tanpa reload, serta sistem pertemanan dan Campus War.
+
+Bantuan AI digunakan pada bagian berikut:
+
+| Bagian | Bentuk bantuan AI |
+| --- | --- |
+| Models & Queries | Membantu menyusun kueri ranking agregasi berbasis rata-rata emisi CO2 dengan batas minimum scan agar adil. |
+| AJAX & Interaktivitas | Membantu merancang interaktivitas AJAX pada tab leaderboard dan pemilihan kampus secara responsif dengan optimistic UI update. |
+| Rate Limiting & Security | Membantu menyusun custom decorator rate-limiting untuk endpoint sensitif (tambah teman, ganti kampus) dan validasi form ketat. |
+| Pengujian | Membantu menyusun unit test komprehensif (model, view, form) dan skenario fungsional Selenium. |
+
+#### Strategi penggunaan prompt
+
+Prompt diajukan dengan memberikan cuplikan kode yang ada, skenario error yang muncul, dan batasan bahwa implementasi harus mematuhi rubrik PBP (nilai 4: form validation, rate-limiting, AJAX optimistic UI, dan automated tests).
+
+#### Keterbatasan AI dan perbaikan selama pengerjaan
+
+1. **Race Condition pada Permintaan Pertemanan.** Saran awal belum menangani kondisi ketika dua pengguna saling mengirim permintaan pertemanan secara bersamaan. Diperbaiki manual dengan menambahkan transaction locking dan validasi status pertemanan dua arah.
+2. **Kueri N+1 pada Leaderboard.** AI awalnya menyarankan loop di Python untuk menghitung metrik masing-masing user. Dioptimalkan manual menjadi database aggregation query tunggal untuk efisiensi tinggi.
+
+#### Validasi dan tanggung jawab
+
+Semua kode divalidasi dengan rangkaian automated unit test dan functional test (>90% coverage). Seluruh tanggung jawab implementasi berada pada pengembang modul.
+
+
+---
+
+## 🧪 Pengujian, Test-Driven Development (TDD) & Code Coverage
+
+Proyek **Suap.in** menerapkan metodologi **Test-Driven Development (TDD)** dan *Automated Testing* secara menyeluruh di seluruh modul aplikasi untuk menjamin reliabilitas fungsionalitas, keamanan data, dan kepatuhan terhadap rubrik penilaian:
+
+### 1. Siklus Red - Green - Refactor (TDD)
+Pengembangan fitur di setiap modul mengikuti siklus TDD standar:
+1. 🔴 **Red (Test First)**: Menyusun test case terlebih dahulu sebelum menulis implementasi logika bisnis. Test case mencakup verifikasi status HTTP, validasi form, perizinan pengguna (*role-based access*), batasan *rate limiting*, dan penanganan *edge cases*.
+2. 🟢 **Green (Make it Pass)**: Mengimplementasikan kode minimal pada `models.py`, `views.py`, `forms.py`, dan *service layer* hingga seluruh pengujian unit lulus (*green*).
+3. 🔵 **Refactor (Clean & Optimize)**: Merapikan struktur kode, mengoptimalkan kueri database (misal eliminasi masalah *N+1 queries* pada modul `social` dan `gamification`), serta memvalidasi bahwa seluruh suite pengujian tetap lulus tanpa regresi.
+
+### 2. Cakupan Pengujian (*Testing Scope*)
+- **Unit Testing**: Menguji fungsionalitas unit terisolasi pada model, custom method, kalkulasi emisi CO2, penambahan XP/Level, serta validasi form.
+- **Integration & Shared Logic Testing**: Memverifikasi interaksi antar-modul, seperti sinkronisasi friend list antara modul `challenge` dan `social`, serta klaim reward tantangan pada `story`.
+- **Security & Robustness Testing**: Menguji penolakan akses untuk pengguna tanpa otentikasi, proteksi endpoint sensitif dengan decorator rate limiting, dan sanitasi input.
+
+### 3. Hasil & Metrik Code Coverage
+Pengujian dijalankan menggunakan pustaka `coverage` bawaan Python dengan hasil:
+- **Total Test Cases**: 315 tests (0 Failures, 0 Errors, 1 Skipped)
+- **Total Code Coverage**: **93%** (Melampaui target rubrik > 90% untuk nilai maksimal)
+- **CI/CD Status**: GitHub Actions Automated Testing & Lint Check lulus (**Passing / Green**).
+
+#### Menjalankan Pengujian & Coverage Secara Lokal:
+```bash
+# Menjalankan seluruh test suite dengan coverage
+coverage run manage.py test
+
+# Menampilkan laporan coverage per modul
+coverage report
+```
+
+---
+
+PBP C — Fakultas Ilmu Komputer, Universitas Indonesia — Semester Gasal 2026/2027
+
+
+>>>>>>> origin/master

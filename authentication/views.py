@@ -29,6 +29,10 @@ OTP_MAX_ATTEMPTS = 5
 
 
 def register_view(request):
+    if request.content_type == 'application/json' or request.headers.get('Accept') == 'application/json':
+        from . import api_views
+        return api_views.api_register(request)
+
     if request.user.is_authenticated:
         return redirect('gamification:dashboard')
 
@@ -43,6 +47,10 @@ def register_view(request):
 
 
 def login_view(request):
+    if request.content_type == 'application/json' or request.headers.get('Accept') == 'application/json':
+        from . import api_views
+        return api_views.api_login(request)
+
     if request.user.is_authenticated:
         return redirect('gamification:dashboard')
 
@@ -75,6 +83,10 @@ def login_view(request):
 
 
 def logout_view(request):
+    if request.content_type == 'application/json' or request.headers.get('Accept') == 'application/json':
+        from . import api_views
+        return api_views.api_logout(request)
+
     logout(request)
     messages.success(request, 'Kamu sudah keluar.')
     return redirect('authentication:login')
