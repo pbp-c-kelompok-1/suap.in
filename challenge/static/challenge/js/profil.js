@@ -109,6 +109,7 @@ export function renderProfile() {
     `<button class="sptab sp-t" role="tab" aria-selected="${state.pTab === 'sp'}" data-t="sp"><span class="mini">${avatarIcon(100)}</span>Spesial</button>`;
 
   const bar = $('#lockBar');
+  bar.classList.toggle('sp', state.pTab === 'sp');
   if (state.pTab === 'sp') {
     const got = SPECIALS.filter((_, i) => !isLocked(100 + i)).length;
     bar.hidden = false; bar.innerHTML = `${ico('star')}Makanan & minuman khas Indonesia. Terbuka bertahap, kamu sudah punya ${got} dari ${SPECIALS.length}.`;
