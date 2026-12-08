@@ -339,7 +339,7 @@ class ReportHistoryTests(Base):
         self.assertIn('id="rhScroller"', html)
         self.assertIn(f'data-week="{self.last_monday.isoformat()}"', html)
         self.assertIn('class="rh-detail"', html)
-        self.assertIn('Geser ke kanan', html)
+        self.assertIn('Lihat rincian minggu ini', html)
         self.assertIn(reverse('social:leaderboard'), html)
 
     def test_no_history_message_for_new_account(self):
