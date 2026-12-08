@@ -8,12 +8,18 @@ from social.models import CampusMembership, University
 
 class ChallengeAuthGateTests(TestCase):
     def test_anonymous_redirected_to_login_with_next(self):
-        for name in ('challenge:list', 'challenge:report', 'challenge:api_daily'):
+        # Halaman challenge butuh login. api_daily sengaja TIDAK ada di sini:
+        # endpoint itu publik (AllowAny, pakai akun demo kalau belum login),
+        for name in ('challenge:list', 'challenge:report'):
             url = reverse(name)
             res = self.client.get(url)
             self.assertEqual(res.status_code, 302, name)
             self.assertIn(reverse('authentication:login'), res['Location'])
             self.assertIn('next=', res['Location'])
+
+    def test_api_daily_is_public_for_demo(self):
+        res = self.client.get(reverse('challenge:api_daily'))
+        self.assertEqual(res.status_code, 200)
 
     def test_claim_freeze_requires_login_and_post(self):
         url = reverse('challenge:claim_freeze')

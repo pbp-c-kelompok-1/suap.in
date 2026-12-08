@@ -14,6 +14,7 @@ from story.models import FriendChallenge
 
 from .duels import decline_duel
 from .models import ChallengeProfile, Notification, QuestClaim
+from .profile_rules import normalize_text, validate_bio, validate_name
 from .reports import build_report_history
 from .services import (
     DEFAULT_BUDGET_GRAMS,
@@ -387,8 +388,8 @@ def save_profile_view(request):
             'message': 'Data tidak valid.',
         }, status=400)
 
-    name = str(data.get('name', '')).strip()
-    bio = str(data.get('bio', '')).strip()
+    name = normalize_text(data.get('name', ''))
+    bio = normalize_text(data.get('bio', ''))
     avatar = data.get('avatar')
 
     if (
@@ -401,21 +402,22 @@ def save_profile_view(request):
             'message': 'Avatar tidak valid.',
         }, status=400)
 
-    if len(name) > 24:
-        return JsonResponse({
-            'ok': False,
-            'message': 'Nama maksimal 24 karakter.',
-        }, status=400)
-
-    if len(bio) > 80:
-        return JsonResponse({
-            'ok': False,
-            'message': 'Bio maksimal 80 karakter.',
-        }, status=400)
-
     profile, _ = ChallengeProfile.objects.get_or_create(
         user=request.user,
     )
+
+    # Nama/bio yang tidak berubah (mis. nama masih username bawaan) tidak divalidasi
+    # ulang, supaya user lama tetap bisa mengedit bagian lain.
+    name_err = None
+    if not name or name not in (profile.display_name, request.user.username):
+        name_err = validate_name(name)
+    bio_err = None if bio == profile.bio else validate_bio(bio)
+    if name_err or bio_err:
+        return JsonResponse({
+            'ok': False,
+            'message': name_err or bio_err,
+            'field': 'name' if name_err else 'bio',
+        }, status=400)
 
     profile.display_name = name
     profile.bio = bio
