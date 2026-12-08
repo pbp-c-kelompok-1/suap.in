@@ -13,6 +13,7 @@ DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
+    '10.0.2.2',
     'testserver',
     '.pws.cs.ui.ac.id',
     '10.0.2.2',  # alamat laptop dilihat dari emulator Android (untuk uji aplikasi Flutter)
