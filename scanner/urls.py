@@ -10,6 +10,7 @@ urlpatterns = [
     path('log/', views.daily_log_view, name='daily_log'),
     path('log/delete/<int:log_id>/', views.delete_log_view, name='delete_log'),
     path('api/status/', views.api_scan_status, name='api_status'),
+    path('api/scan/', api_views.api_scan_image, name='api_scan_image'),
     path('api/items/', api_views.api_food_items, name='api_food_items'),
     path('api/logs/', api_views.api_food_logs, name='api_food_logs'),
     path('api/logs/<int:log_id>/delete/', api_views.api_delete_log, name='api_delete_log'),
