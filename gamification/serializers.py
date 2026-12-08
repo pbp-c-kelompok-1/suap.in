@@ -55,6 +55,7 @@ class BadgeSerializer(serializers.ModelSerializer):
 
 
 class GameProfileSerializer(serializers.ModelSerializer):
+    is_staff = serializers.BooleanField(source='user.is_staff', read_only=True)
     user_id = serializers.IntegerField(read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
 
@@ -68,7 +69,7 @@ class GameProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = GameProfile
         fields = [
-            'id', 'user_id', 'username',
+            'is_staff', 'id', 'user_id', 'username',
             'level',
             'streak',
             'last_activity_date', 'scanned_today',
