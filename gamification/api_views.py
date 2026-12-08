@@ -3,16 +3,70 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.text import slugify
+from datetime import timedelta
 
 from gamification import serializers, services, permissions
 from gamification.models import Badge, UserBadge
 
 
+@api_view(['GET', 'POST'])
+@permission_classes([AllowAny])
+def api_badges(request):
+    if request.method == 'POST':
+        # Tambah lencana (khusus staff), dipakai oleh form "Kelola lencana" di Flutter.
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Authentication required'}, status=401)
+        if not request.user.is_staff:
+            return Response({'detail': 'Khusus admin'}, status=403)
+
+        data = request.data
+        name = str(data.get('name', '')).strip()
+        try:
+            threshold = int(data.get('threshold'))
+        except (TypeError, ValueError):
+            threshold = 0
+        criteria = data.get('criteriaType') or data.get('criteria_type') or 'scan_amount'
+        if not name or threshold < 1 or criteria not in dict(Badge.CRITERIA_TYPES):
+            return Response({'detail': 'Data lencana tidak valid'}, status=400)
+
+        code = slugify(name)
+        if Badge.objects.filter(code=code).exists():
+            return Response({'detail': 'Lencana dengan nama ini sudah ada'}, status=400)
+        badge = Badge.objects.create(
+            code=code,
+            name=name,
+            description=str(data.get('description', '')).strip(),
+            icon=str(data.get('icon', '')),
+            criteria_type=criteria,
+            threshold=threshold,
+        )
+        return Response(BadgeSerializer(badge).data, status=201)
+
+    badges = Badge.objects.all()
+    serializer = BadgeSerializer(badges, many=True)
+    return Response(serializer.data)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def user_game_profile(request):
     profile = services.get_profile(request.user)
     return Response(serializers.GameProfileSerializer(profile).data)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def api_badge_delete(request, code):
+    # Dipakai Flutter: CookieRequest hanya punya get/post, jadi hapus lewat POST.
+    if not request.user.is_authenticated:
+        return Response({'detail': 'Authentication required'}, status=401)
+    if not request.user.is_staff:
+        return Response({'detail': 'Khusus admin'}, status=403)
+    badge = get_object_or_404(Badge, code=code)
+    badge.delete()
+    return Response({'success': True, 'message': 'Lencana berhasil dihapus.'})
 
 
 @api_view(['GET'])
