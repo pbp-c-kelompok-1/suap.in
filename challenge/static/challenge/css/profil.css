@@ -170,3 +170,17 @@
 }
 
 .stat-note { margin: -10px 0 22px; font-size: .8rem; line-height: 1.45; }
+
+/* TEMPEL di PALING BAWAH challenge/static/challenge/css/profil.css */
+/* ===== Avatar spesial: kuning lembut, kunci dan tab ikut kuning ===== */
+.av-cell.special{background:linear-gradient(145deg,#FFF3CF,#FFFAEB)}
+:root[data-theme="dark"] .av-cell.special{background:linear-gradient(145deg,rgba(245,166,35,.22),var(--surface))}
+.av-cell.special[aria-selected="true"]{background:var(--bg)}
+.av-cell.special.locked .lk{color:#B7791F;opacity:.8}
+:root[data-theme="dark"] .av-cell.special.locked .lk{color:var(--warn)}
+.sptab.sp-t{background:#FFF3CF;color:#8A5A00}
+:root[data-theme="dark"] .sptab.sp-t{background:rgba(245,166,35,.2);color:var(--warn)}
+.sptab.sp-t[aria-selected="true"]{background:var(--bg);color:#8A5A00;box-shadow:inset 3px 3px 7px var(--sh-d),inset -3px -3px 7px var(--sh-l)}
+:root[data-theme="dark"] .sptab.sp-t[aria-selected="true"]{color:var(--warn)}
+.lockbar.sp{background:#FFF3CF;color:#8A5A00;box-shadow:none}
+:root[data-theme="dark"] .lockbar.sp{background:rgba(245,166,35,.18);color:var(--warn)}
