@@ -1,5 +1,7 @@
 from django.urls import path
 from . import views, api_views
+from django.urls import path, include
+from . import views
 
 app_name = 'gamification'
 
@@ -17,4 +19,9 @@ urlpatterns = [
     path('api/user/game_profile/', api_views.api_game_profile, name='api_game_profile'),
     path('api/game_profile/', api_views.api_game_profile, name='api_game_profile_alias'),
     path('api/dashboard/', api_views.api_dashboard, name='api_dashboard'),
+    path('badges/<slug:code>/delete/', views.delete_badge, name='delete_badge')
+]
+
+urlpatterns += [
+    path("gamification/api/", include("gamification.api_urls")),
 ]
