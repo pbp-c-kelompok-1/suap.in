@@ -21,6 +21,7 @@ from datetime import datetime, time, timedelta
 from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Q, Sum      # fungsi agregat SQL: AVG, COUNT, SUM
 from django.templatetags.static import static        # static('x.jpg') -> URL file static, contoh '/static/x.jpg'
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.timesince import timesince          # timesince(waktu) -> teks seperti "2 jam, 5 menit"
 
@@ -364,7 +365,9 @@ def canteen_posts(canteen, range_key='today', page=1):
                 'id': p.id,
                 # Data seed pakai gambar static; post asli pakai file upload (media); kalau dua-duanya
                 # tidak ada -> string kosong.
-                'photo_url': static(p.seed_image) if p.seed_image else (p.photo.url if p.photo else ''),
+                'photo_url': static(p.seed_image) if p.seed_image else (
+                    reverse('social:api_post_photo', args=[p.pk]) if (p.photo or p.photo_data) else ''
+                ),
                 'food_name': p.food_name,
                 'price': p.price,
                 'co2': round(p.total_co2_grams),

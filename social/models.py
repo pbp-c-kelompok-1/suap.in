@@ -87,6 +87,9 @@ class CommunityPost(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='community_posts')
     # ImageField -> file foto disimpan di folder media/community/<tahun>/<bulan>/
     photo = models.ImageField(upload_to='community/%Y/%m/', blank=True)
+    # Cadangan binary di DB agar foto upload tidak hilang saat container PWS rebuild.
+    photo_data = models.BinaryField(null=True, blank=True)
+    photo_content_type = models.CharField(max_length=64, blank=True, default='')
     # Foto data awal (showcase) disimpan sebagai file static di repo, bukan di media/,
     # supaya selalu ikut ter-deploy. Isinya path relatif static, contoh 'social/seed/kancil_1.jpg'.
     seed_image = models.CharField(max_length=200, blank=True)
@@ -109,6 +112,28 @@ class CommunityPost(models.Model):
     is_shared = models.BooleanField(default=False)
     is_hidden = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.photo and not self.photo_data:
+            try:
+                pos = self.photo.tell() if hasattr(self.photo, 'tell') else None
+                if hasattr(self.photo, 'seek'):
+                    self.photo.seek(0)
+                raw = self.photo.read()
+                if raw:
+                    self.photo_data = raw
+                    name = (getattr(self.photo, 'name', '') or '').lower()
+                    if name.endswith('.png'):
+                        self.photo_content_type = 'image/png'
+                    elif name.endswith('.webp'):
+                        self.photo_content_type = 'image/webp'
+                    else:
+                        self.photo_content_type = 'image/jpeg'
+                if pos is not None and hasattr(self.photo, 'seek'):
+                    self.photo.seek(pos)
+            except Exception:
+                pass
+        super().save(*args, **kwargs)
 
     def __str__(self):
         # `or 'Tanpa nama'` -> kalau food_name kosong, tampilkan teks pengganti.

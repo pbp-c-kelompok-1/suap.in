@@ -34,7 +34,7 @@ from datetime import timedelta
 from django.contrib.auth.models import User
 from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
@@ -262,7 +262,7 @@ def photo_url(request, post):
     """
     if post.seed_image:
         return request.build_absolute_uri(static(post.seed_image))
-    if post.photo:
+    if post.photo or post.photo_data:
         return request.build_absolute_uri(reverse('social:api_post_photo', args=[post.pk]))
     return ''
 
@@ -366,11 +366,14 @@ def api_post_photo(request, pk):
     """File foto post (bukan DRF karena membalas gambar, bukan JSON).
 
     Hanya foto yang tampil di Community (dibagikan & tidak disembunyikan admin) yang bisa dibuka.
+    Jika file di disk hilang akibat container PWS restart, fallback ke photo_data di database.
     """
     post = get_object_or_404(CommunityPost, pk=pk, is_shared=True, is_hidden=False)
-    if not post.photo:
-        raise Http404
-    try:
-        return FileResponse(post.photo.open('rb'), content_type='image/jpeg')
-    except FileNotFoundError:
-        raise Http404
+    if post.photo:
+        try:
+            return FileResponse(post.photo.open('rb'), content_type=post.photo_content_type or 'image/jpeg')
+        except (FileNotFoundError, ValueError, OSError):
+            pass
+    if post.photo_data:
+        return HttpResponse(bytes(post.photo_data), content_type=post.photo_content_type or 'image/jpeg')
+    raise Http404
