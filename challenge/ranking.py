@@ -245,6 +245,10 @@ def compute_leaderboard(user, today=None):
     soc_frnd, soc_frnd_me, soc_frnd_reason = carbon_leaderboard(user, 'friends', since=None)
     soc_camp, soc_camp_me, soc_camp_reason = carbon_leaderboard(user, 'campus', since=None)
     soc_nat, soc_nat_me, soc_nat_reason = carbon_leaderboard(user, 'national', since=None)
+    # carbon_leaderboard mengembalikan entry "mine" sebelum diberi nomor posisi.
+    # Ambil posisi dari daftar terurut; entry mentah tetap dipakai untuk scans/avg.
+    soc_camp_position = _find(soc_camp, user.pk)
+    soc_nat_position = _find(soc_nat, user.pk)
     s_min = social_min_scans()
 
     shown_ids = {
@@ -331,9 +335,9 @@ def compute_leaderboard(user, today=None):
     recap = {
         'weekStart': cur_monday.isoformat(),
         'weekEnd': (cur_monday + timedelta(days=6)).isoformat(),
-        'position': soc_nat_me['pos'] if soc_nat_me else None,
+        'position': soc_nat_position['pos'] if soc_nat_position else None,
         'totalUsers': len(soc_nat),
-        'campusPosition': soc_camp_me['pos'] if soc_camp_me else None,
+        'campusPosition': soc_camp_position['pos'] if soc_camp_position else None,
         'campusTotal': len(soc_camp),
         'hasCampus': bool(membership),
         'scans': soc_nat_me['scans'] if soc_nat_me else (cur['mine']['scans'] if cur['mine'] else 0),
@@ -351,7 +355,7 @@ def compute_leaderboard(user, today=None):
         'rank': rank,
         'recap': recap,
         'userTotalCarbon': total_carbon,
-        'campusRank': soc_camp_me['pos'] if soc_camp_me else None,
+        'campusRank': soc_camp_position['pos'] if soc_camp_position else None,
     }
 
 
