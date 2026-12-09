@@ -9,6 +9,7 @@ tidak mengirim X-CSRFToken. Karena itu endpoint tulis untuk mobile dipasang lewa
 csrf_exempt di urls.py (lihat bagian "m/..."). Tetap aman karena butuh login.
 """
 from datetime import timedelta
+import logging
 
 from django.http import JsonResponse
 from django.utils import timezone
@@ -28,6 +29,8 @@ from .views import (
     MIN_DAYS_FOR_GOOD_PROJECTION,
     _claimed_today,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def build_report_payload(user):
@@ -109,6 +112,15 @@ def mobile_data(request):
     if not request.user.is_authenticated:
         return JsonResponse({'ok': False, 'message': 'Belum login.'}, status=401)
 
-    data = build_challenge_data(request.user, claimed_today=_claimed_today(request))
-    data['report'] = build_report_payload(request.user)
+    stage = 'misi'
+    try:
+        data = build_challenge_data(request.user, claimed_today=_claimed_today(request))
+        stage = 'laporan'
+        data['report'] = build_report_payload(request.user)
+    except Exception:
+        logger.exception('Mobile challenge data failed during %s (user_id=%s)', stage, request.user.pk)
+        return JsonResponse(
+            {'ok': False, 'message': f'Data {stage} gagal disiapkan. Coba lagi.'},
+            status=500,
+        )
     return JsonResponse({'ok': True, **data})
