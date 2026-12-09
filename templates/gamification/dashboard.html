@@ -129,7 +129,13 @@
 </div>
 
 {% else %}
-<div class="topbar"><h1>Suap.in</h1>{% include 'partials/auth_status.html' %}</div>
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <img src="{% static 'images/logo.png' %}" alt="Logo Suap.in" style="width:54px;height:54px;object-fit:contain;" />
+    <h1>Suap.in</h1>
+  </div>
+  {% include 'partials/auth_status.html' %}
+</div>
 
 <div class="raise hero land-hero">
   <div class="mascot-wrap" id="mascotLand"></div>

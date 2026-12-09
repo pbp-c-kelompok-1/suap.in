@@ -115,7 +115,10 @@ def api_profile(request, username=None):
     elif request.user.is_authenticated:
         profile_user = request.user
     else:
-        profile_user = User.objects.first()
+        return Response({
+            'status': False,
+            'message': 'Belum login.',
+        }, status=status.HTTP_401_UNAUTHORIZED)
 
     if not profile_user:
         return Response({
