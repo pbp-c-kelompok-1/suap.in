@@ -117,10 +117,10 @@ def mobile_data(request):
         data = build_challenge_data(request.user, claimed_today=_claimed_today(request))
         stage = 'laporan'
         data['report'] = build_report_payload(request.user)
-    except Exception:
+    except Exception as exc:
         logger.exception('Mobile challenge data failed during %s (user_id=%s)', stage, request.user.pk)
         return JsonResponse(
-            {'ok': False, 'message': f'Data {stage} gagal disiapkan. Coba lagi.'},
+            {'ok': False, 'message': f'Data {stage} gagal disiapkan: {type(exc).__name__}: {exc}'},
             status=500,
         )
     return JsonResponse({'ok': True, **data})
