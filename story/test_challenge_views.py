@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from .models import FriendChallenge
 
@@ -190,3 +191,15 @@ class ChallengeViewTests(TestCase):
                     client.post(url).status_code,
                     403,
                 )
+
+    def test_mobile_api_accept_works_with_session_and_without_csrf_token(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.receiver)
+        url = reverse('story:api_accept_challenge', args=[self.challenge.pk])
+
+        response = client.post(url, data={}, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+        self.challenge.refresh_from_db()
+        self.assertEqual(self.challenge.status, 'active')
