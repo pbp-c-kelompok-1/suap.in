@@ -165,6 +165,12 @@ def api_save_log(request):
         except Exception:
             data = {}
 
+    if not request.user.is_authenticated:
+        return Response({
+            'status': False,
+            'message': 'Silakan login terlebih dahulu.'
+        }, status=status.HTTP_401_UNAUTHORIZED)
+
     raw_response = str(data.get('raw_response') or '')
     notes = str(data.get('notes') or '')
 
@@ -178,29 +184,25 @@ def api_save_log(request):
             try:
                 item_co2 = float(raw.get('co2_grams') or raw.get('co2') or 0)
             except (ValueError, TypeError):
-                item_co2 = 0.0
-            if item_name and 0 <= item_co2 <= 100000:
+                item_co2 = -1.0
+            if item_name and 0 < item_co2 <= 50000:
                 items.append({'name': item_name, 'co2_grams': item_co2})
     else:
-        name = (data.get('name') or data.get('food_name') or 'Makanan').strip()[:200]
+        name = str(data.get('name') or data.get('food_name') or '').strip()[:200]
         try:
-            co2 = float(data.get('co2_grams') or data.get('co2') or 500.0)
+            co2 = float(data.get('co2_grams') if data.get('co2_grams') is not None else data.get('co2', 0))
         except (ValueError, TypeError):
-            co2 = 500.0
-        items.append({'name': name, 'co2_grams': co2})
+            co2 = -1.0
+        if name and 0 < co2 <= 50000:
+            items.append({'name': name, 'co2_grams': co2})
 
     if not items:
         return Response({
             'status': False,
-            'message': 'Tidak ada item makanan valid untuk disimpan.'
+            'message': 'Nama makanan dan nilai emisi CO2 (1-50.000 g) wajib valid.'
         }, status=status.HTTP_400_BAD_REQUEST)
 
-    user = request.user if request.user.is_authenticated else User.objects.first()
-    if not user:
-        return Response({
-            'status': False,
-            'message': 'User tidak ditemukan.'
-        }, status=status.HTTP_400_BAD_REQUEST)
+    user = request.user
 
     created_logs = []
     total_co2 = 0.0
