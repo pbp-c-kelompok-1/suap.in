@@ -268,7 +268,7 @@ def compute_leaderboard(user, today=None):
             code, need = 'no_friends', 0
         elif not ranked and (my_entry is None or my_entry['scans'] == 0):
             code, need = 'no_scan', 0
-        elif my_entry is not None and my_entry['scans'] < s_min:
+        elif not ranked and my_entry is not None and my_entry['scans'] < s_min:
             code, need = 'few_scans', max(0, s_min - my_entry['scans'])
         elif not ranked:
             code, need = 'few_scans', s_min
