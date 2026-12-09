@@ -68,15 +68,9 @@ def api_badge_delete(request, code):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def api_user_badges(request):
-    if request.user.is_authenticated:
-        user_badges = UserBadge.objects.filter(user=request.user)
-    else:
-        first_user = User.objects.filter(user_badges__isnull=False).first() or User.objects.first()
-        if first_user:
-            user_badges = UserBadge.objects.filter(user=first_user)
-        else:
-            user_badges = UserBadge.objects.none()
-
+    if not request.user.is_authenticated:
+        return Response({'detail': 'Authentication required'}, status=401)
+    user_badges = UserBadge.objects.filter(user=request.user)
     serializer = UserBadgeSerializer(user_badges, many=True)
     return Response(serializer.data)
 
@@ -84,26 +78,9 @@ def api_user_badges(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def api_game_profile(request):
-    if request.user.is_authenticated:
-        profile = get_profile(request.user)
-    else:
-        first_user = User.objects.first()
-        if first_user:
-            profile = get_profile(first_user)
-        else:
-            return Response({
-                'username': 'Guest',
-                'level': 1,
-                'total_xp': 0,
-                'current_streak': 0,
-                'record_streak': 0,
-                'streak_freezes': 0,
-                'tier_name': 'Pemula Sadar',
-                'xp_percentage': 0,
-                'xp_current': 0,
-                'xp_needed': 100,
-            })
-
+    if not request.user.is_authenticated:
+        return Response({'detail': 'Authentication required'}, status=401)
+    profile = get_profile(request.user)
     serializer = GameProfileSerializer(profile)
     return Response(serializer.data)
 
