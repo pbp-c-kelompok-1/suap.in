@@ -331,14 +331,14 @@ def compute_leaderboard(user, today=None):
     recap = {
         'weekStart': cur_monday.isoformat(),
         'weekEnd': (cur_monday + timedelta(days=6)).isoformat(),
-        'position': nat_me['pos'] if nat_me else None,
-        'totalUsers': len(cur['nat']),
-        'campusPosition': camp_me['pos'] if camp_me else None,
-        'campusTotal': len(cur['camp']),
+        'position': soc_nat_me['pos'] if soc_nat_me else None,
+        'totalUsers': len(soc_nat),
+        'campusPosition': soc_camp_me['pos'] if soc_camp_me else None,
+        'campusTotal': len(soc_camp),
         'hasCampus': bool(membership),
-        'scans': cur['mine']['scans'] if cur['mine'] else 0,
-        'avg': round(cur['mine']['avg']) if cur['mine'] else 0,
-        'minScans': MIN_SCANS_FOR_RANK,
+        'scans': soc_nat_me['scans'] if soc_nat_me else (cur['mine']['scans'] if cur['mine'] else 0),
+        'avg': round(soc_nat_me['avg']) if soc_nat_me else (round(cur['mine']['avg']) if cur['mine'] else 0),
+        'minScans': s_min,
         'delta': delta,
         'tone': tone,
         'message': message,
@@ -351,7 +351,7 @@ def compute_leaderboard(user, today=None):
         'rank': rank,
         'recap': recap,
         'userTotalCarbon': total_carbon,
-        'campusRank': camp_me['pos'] if camp_me else None,
+        'campusRank': soc_camp_me['pos'] if soc_camp_me else None,
     }
 
 
