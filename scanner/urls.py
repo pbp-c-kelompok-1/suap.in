@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/items/', api_views.api_food_items, name='api_food_items'),
     path('api/logs/', api_views.api_food_logs, name='api_food_logs'),
     path('api/logs/<int:log_id>/delete/', api_views.api_delete_log, name='api_delete_log'),
+    path('api/logs/<int:log_id>/update/', api_views.api_update_log, name='api_update_log'),
     path('api/budget/', api_views.api_carbon_budget, name='api_carbon_budget'),
     path('api/save/', api_views.api_save_log, name='api_save_log'),
 ]
