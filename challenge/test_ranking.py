@@ -72,14 +72,14 @@ class WeeklyRankingTests(TestCase):
         items = build_rankings(me, TODAY)['rank']['nasional']['items']
         self.assertEqual([i['name'] for i in items], ['b', 'a', 'me'])
 
-    def test_only_current_week_counts_for_current_ranking(self):
+    def test_current_ranking_matches_social_all_time_scope(self):
         me = make_user('me')
         other = make_user('other')
         scan(me, MONDAY, 600, n=3)
-        scan(other, LAST_MONDAY, 100, n=3)   # minggu lalu, tidak boleh masuk
+        scan(other, LAST_MONDAY, 100, n=3)   # scan sebelumnya tetap dihitung seperti Social
         data = build_rankings(me, TODAY)['rank']['nasional']
-        self.assertEqual([i['name'] for i in data['items']], ['me'])
-        self.assertEqual(data['total'], 1)
+        self.assertEqual([i['name'] for i in data['items']], ['other', 'me'])
+        self.assertEqual(data['total'], 2)
 
     def test_empty_flow_codes(self):
         me = make_user('me')
@@ -93,16 +93,17 @@ class WeeklyRankingTests(TestCase):
         r = build_rankings(me, TODAY)['rank']
         self.assertEqual(r['kampus']['empty'], 'no_scan')            # sudah pilih kampus, belum scan
 
-        scan(me, LAST_MONDAY, 500)                                   # pernah scan, tapi bukan minggu ini
-        r = build_rankings(me, TODAY)['rank']
-        self.assertEqual(r['kampus']['empty'], 'no_scan_week')
-
-        scan(me, MONDAY, 500)
+        scan(me, LAST_MONDAY, 500)                                   # satu scan total
         r = build_rankings(me, TODAY)['rank']
         self.assertEqual(r['kampus']['empty'], 'few_scans')
         self.assertEqual(r['kampus']['need'], MIN_SCANS_FOR_RANK - 1)
 
-        scan(me, MONDAY, 500, n=MIN_SCANS_FOR_RANK - 1)
+        scan(me, MONDAY, 500)
+        r = build_rankings(me, TODAY)['rank']
+        self.assertEqual(r['kampus']['empty'], 'few_scans')
+        self.assertEqual(r['kampus']['need'], MIN_SCANS_FOR_RANK - 2)
+
+        scan(me, MONDAY, 500, n=1)
         r = build_rankings(me, TODAY)['rank']
         self.assertEqual(r['kampus']['empty'], '')
         self.assertEqual(r['kampus']['position'], 1)
@@ -241,9 +242,13 @@ class FriendScopeAndLiveNoticeTests(TestCase):
         me, friend = make_user('me'), make_user('friend')
         scan(friend, MONDAY, 100, n=3)
         with mock.patch('challenge.ranking.friend_user_ids', return_value={friend.pk}):
-            self.assertEqual(build_rankings(me, TODAY)['rank']['teman']['empty'], 'no_scan')
+            teman = build_rankings(me, TODAY)['rank']['teman']
+            self.assertEqual(teman['empty'], '')
+            self.assertEqual([i['name'] for i in teman['items']], ['friend'])
             scan(me, MONDAY, 500, n=1)
-            self.assertEqual(build_rankings(me, TODAY)['rank']['teman']['empty'], 'few_scans')
+            teman = build_rankings(me, TODAY)['rank']['teman']
+            self.assertEqual(teman['empty'], '')
+            self.assertEqual([i['name'] for i in teman['items']], ['friend'])
 
     def test_live_notice_only_for_ranked_users_with_days_left(self):
         me, idle = make_user('me'), make_user('idle')
