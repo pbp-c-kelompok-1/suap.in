@@ -240,25 +240,50 @@ def compute_leaderboard(user, today=None):
     prev_me = _find(prev['nat'], user.pk)
     delta = (prev_me['pos'] - nat_me['pos']) if (prev_me and nat_me) else 0
 
-    shown_ids = {e['user_id'] for e in cur['nat'][:TOP_N] + cur['camp'][:TOP_N] + cur['frnd'][:TOP_N]}
+    from social.services import carbon_leaderboard, min_scans as social_min_scans
+
+    soc_frnd, soc_frnd_me, soc_frnd_reason = carbon_leaderboard(user, 'friends', since=None)
+    soc_camp, soc_camp_me, soc_camp_reason = carbon_leaderboard(user, 'campus', since=None)
+    soc_nat, soc_nat_me, soc_nat_reason = carbon_leaderboard(user, 'national', since=None)
+    s_min = social_min_scans()
+
+    shown_ids = {
+        e['user_id']
+        for e in (soc_nat[:TOP_N] + soc_camp[:TOP_N] + soc_frnd[:TOP_N])
+    } | {e['user_id'] for e in cur['nat'][:TOP_N]}
     shown_ids.add(user.pk)
     profiles = _profiles(shown_ids)
 
-    def scope(ranked, first_empty=''):
-        code = first_empty or _empty_code(cur['mine'], ever_scanned)
+    def _social_scope(ranked, my_entry, reason, empty_override=''):
+        if empty_override:
+            code = empty_override
+            need = 0
+        elif reason == 'campus':
+            code, need = 'no_campus', 0
+        elif reason == 'no_friends':
+            code, need = 'no_friends', 0
+        elif not ranked and (my_entry is None or my_entry['scans'] == 0):
+            code, need = 'no_scan', 0
+        elif my_entry is not None and my_entry['scans'] < s_min:
+            code, need = 'few_scans', max(0, s_min - my_entry['scans'])
+        elif not ranked:
+            code, need = 'few_scans', s_min
+        else:
+            code, need = '', 0
+
         me = _find(ranked, user.pk)
         return {
             'items': [] if code else _items(ranked, user, profiles),
             'empty': code,
             'position': me['pos'] if me else None,
             'total': len(ranked),
-            'need': (MIN_SCANS_FOR_RANK - cur['mine']['scans']) if code == 'few_scans' else 0,
+            'need': need,
         }
 
     rank = {
-        'teman': scope(cur['frnd'], '' if friend_ids else 'no_friends'),
-        'kampus': scope(cur['camp'], '' if membership else 'no_campus'),
-        'nasional': scope(cur['nat']),
+        'teman': _social_scope(soc_frnd, soc_frnd_me, soc_frnd_reason),
+        'kampus': _social_scope(soc_camp, soc_camp_me, soc_camp_reason),
+        'nasional': _social_scope(soc_nat, soc_nat_me, soc_nat_reason),
     }
 
     # ---- riwayat: minggu yang sudah selesai, mulai dari minggu scan pertama ----
