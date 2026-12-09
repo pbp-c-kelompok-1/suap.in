@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -76,18 +77,48 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'suap_in.wsgi.application'
 
-if os.environ.get('DB_HOST'):
+_database_url = os.environ.get('DATABASE_URL', '').strip()
+if _database_url:
+    _parsed = urlparse(_database_url)
+    _query = parse_qs(_parsed.query)
+    _pg_options = {}
+    if _query.get('sslmode'):
+        _pg_options['sslmode'] = _query['sslmode'][0]
+    elif _parsed.hostname not in ('localhost', '127.0.0.1'):
+        _pg_options['sslmode'] = 'require'
+    _schema = os.environ.get('DB_SCHEMA', '').strip()
+    if _schema:
+        _pg_options['options'] = f'-c search_path={_schema}'
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _parsed.path.lstrip('/') or 'postgres',
+            'USER': unquote(_parsed.username or 'postgres'),
+            'PASSWORD': unquote(_parsed.password or ''),
+            'HOST': _parsed.hostname or 'localhost',
+            'PORT': str(_parsed.port or 5432),
+            **({'OPTIONS': _pg_options} if _pg_options else {}),
+        }
+    }
+elif os.environ.get('DB_HOST'):
+    _db_host = os.environ.get('DB_HOST', '')
+    _pg_options = {}
+    _schema = os.environ.get('DB_SCHEMA', 'public').strip()
+    if _schema:
+        _pg_options['options'] = f'-c search_path={_schema}'
+    if os.environ.get('DB_SSLMODE'):
+        _pg_options['sslmode'] = os.environ['DB_SSLMODE']
+    elif _db_host not in ('localhost', '127.0.0.1'):
+        _pg_options['sslmode'] = 'require'
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.environ.get('DB_NAME', 'postgres'),
             'USER': os.environ.get('DB_USER', 'postgres'),
             'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-            'HOST': os.environ.get('DB_HOST'),
+            'HOST': _db_host,
             'PORT': os.environ.get('DB_PORT', '5432'),
-            'OPTIONS': {
-                'options': '-c search_path=tugas_kelompok',
-            },
+            'OPTIONS': _pg_options,
         }
     }
 else:
