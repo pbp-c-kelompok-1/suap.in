@@ -1,5 +1,7 @@
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -68,10 +70,42 @@ def api_register(request):
             'message': 'Username dan password wajib diisi.',
         }, status=status.HTTP_400_BAD_REQUEST)
 
+    if len(username) < 3 or ' ' in username:
+        return Response({
+            'status': False,
+            'message': 'Username minimal 3 karakter dan tidak boleh mengandung spasi.',
+        }, status=status.HTTP_400_BAD_REQUEST)
+
     if password != password_confirm:
         return Response({
             'status': False,
             'message': 'Konfirmasi password tidak cocok.',
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if password.lower() == username.lower():
+        return Response({
+            'status': False,
+            'message': 'Password tidak boleh sama dengan username.',
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if len(password) < 6:
+        return Response({
+            'status': False,
+            'message': 'Password minimal 6 karakter.',
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if password.isdigit():
+        return Response({
+            'status': False,
+            'message': 'Password tidak boleh hanya berupa angka.',
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        validate_password(password, user=User(username=username, email=email))
+    except ValidationError as exc:
+        return Response({
+            'status': False,
+            'message': ' '.join(exc.messages),
         }, status=status.HTTP_400_BAD_REQUEST)
 
     if User.objects.filter(username__iexact=username).exists():

@@ -111,6 +111,59 @@
     document.addEventListener('click', function () { menuPanel.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); });
   }
 })();
+
+window.launchSuapinConfetti = function (count) {
+  var total = count || 65;
+  var canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999;';
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext('2d');
+  var colors = ['#16A34A', '#14B8A6', '#2563EB', '#F59E0B', '#EC4899', '#8B5CF6'];
+  var parts = Array.from({ length: total }, function (_, i) {
+    var angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+    var speed = 260 + Math.random() * 480;
+    return {
+      x: canvas.width * (0.25 + Math.random() * 0.5),
+      y: canvas.height * (0.15 + Math.random() * 0.12),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 110,
+      g: 540 + Math.random() * 260,
+      w: 7 + Math.random() * 6,
+      h: 4 + Math.random() * 4,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 10,
+      color: colors[i % colors.length]
+    };
+  });
+  var start = performance.now();
+  function frame(now) {
+    var dt = (now - start) / 1000;
+    if (dt > 2.2) { canvas.remove(); return; }
+    var alpha = dt > 1.5 ? Math.max(0, 1 - (dt - 1.5) / 0.7) : 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    parts.forEach(function (p) {
+      var x = p.x + p.vx * dt;
+      var y = p.y + p.vy * dt + 0.5 * p.g * dt * dt;
+      if (y > canvas.height + 24) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(p.rot + p.vr * dt);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+};
+
+document.addEventListener('DOMContentLoaded', function () {
+  var hasSuccess = document.querySelector('.flash.success, .flash.ok, .msg.success, .alert-success');
+  if (hasSuccess) window.launchSuapinConfetti(70);
+});
 </script>
 
 {% block extra_scripts %}{% endblock %}
