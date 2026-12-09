@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from .models import Badge, GameProfile, UserBadge
 from .serializers import BadgeSerializer, UserBadgeSerializer, GameProfileSerializer
-from .services import get_profile, effective_streak, xp_progress, TIERS, MAX_LEVEL
+from .services import get_profile, effective_streak, xp_progress, check_badges, TIERS, MAX_LEVEL
 from scanner.models import CarbonBudget, FoodLog
 from scanner.services import calculate_carbon_analogy, get_carbon_status
 
@@ -70,9 +70,26 @@ def api_badge_delete(request, code):
 def api_user_badges(request):
     if not request.user.is_authenticated:
         return Response({'detail': 'Authentication required'}, status=401)
-    user_badges = UserBadge.objects.filter(user=request.user)
-    serializer = UserBadgeSerializer(user_badges, many=True)
-    return Response(serializer.data)
+    
+    check_badges(request.user)
+
+    unlocked = UserBadge.objects.filter(user=request.user).select_related('badge', 'user')
+    locked = Badge.objects.exclude(id__in=unlocked.values_list('badge_id', flat=True))
+
+    criteria = request.query_params.get('criteria_type')
+    if criteria:
+        unlocked = unlocked.filter(badge__criteria_type=criteria)
+        locked = locked.filter(criteria_type=criteria)
+
+    unlocked_data = UserBadgeSerializer(unlocked, many=True).data
+    locked_data = BadgeSerializer(locked, many=True).data
+
+    return Response({
+        'unlocked': unlocked_data,
+        'locked': locked_data,
+        'owned_count': len(unlocked_data),
+        'total_count': len(unlocked_data) + len(locked_data),
+    })
 
 
 @api_view(['GET'])
