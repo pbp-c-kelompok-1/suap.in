@@ -42,10 +42,9 @@ def api_food_items(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def api_food_logs(request):
-    if request.user.is_authenticated:
-        logs = FoodLog.objects.filter(user=request.user).order_by('-scanned_at')
-    else:
-        logs = FoodLog.objects.all().order_by('-scanned_at')[:20]
+    if not request.user.is_authenticated:
+        return Response([])
+    logs = FoodLog.objects.filter(user=request.user).order_by('-scanned_at')
     serializer = FoodLogSerializer(logs, many=True)
     return Response(serializer.data)
 
@@ -255,11 +254,13 @@ def api_save_log(request):
 @api_view(['POST', 'DELETE'])
 @permission_classes([AllowAny])
 def api_delete_log(request, log_id):
+    if not request.user.is_authenticated:
+        return Response({
+            'status': False,
+            'message': 'Silakan login terlebih dahulu.'
+        }, status=status.HTTP_401_UNAUTHORIZED)
     try:
-        if request.user.is_authenticated:
-            log = FoodLog.objects.get(id=log_id, user=request.user)
-        else:
-            log = FoodLog.objects.get(id=log_id)
+        log = FoodLog.objects.get(id=log_id, user=request.user)
     except FoodLog.DoesNotExist:
         return Response({
             'status': False,
