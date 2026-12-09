@@ -88,8 +88,10 @@ def api_game_profile(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def api_dashboard(request):
+    if not request.user.is_authenticated:
+        return Response({'status': False, 'message': 'Authentication required'}, status=401)
     today = timezone.localdate()
-    target_user = request.user if request.user.is_authenticated else User.objects.first()
+    target_user = request.user
 
     if target_user:
         budget = CarbonBudget.objects.filter(user=target_user, date=today).first()
