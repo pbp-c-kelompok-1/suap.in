@@ -35,3 +35,6 @@ PROJECTMEMORY.md
 # Berkas kerja editor/agen, jangan ikut ter-commit
 .claude/
 CLAUDE.md
+
+# Catatan operasional, bukan untuk repo publik
+PERMINTAAN-GITHUB-SUPPORT.md
