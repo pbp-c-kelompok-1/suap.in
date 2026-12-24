@@ -1,605 +1,796 @@
-/* =========================================================
-   HALAMAN DEPAN SUAP.IN — PANGGUNG 3D DAN PEMILIH PIRING
+/* Halaman depan Suap.in.
+   Tiga bagian yang berdiri sendiri, supaya satu yang gagal tidak menjatuhkan
+   dua lainnya: bilah atas, hiasan latar, pemilih piring, dan panggung 3D.
+   Hanya panggung yang butuh WebGL. */
 
-   Berkas ini menambahkan dua hal, dan keduanya terpisah supaya satu yang
-   gagal tidak menjatuhkan yang lain:
+const hematGerak = matchMedia('(prefers-reduced-motion: reduce)');
+const cukupLebar = matchMedia('(min-width: 761px)');
 
-   1. Pemilih piring di bagian "coba sendiri". Ringan, tanpa 3D, jalan di
-      mana saja.
-   2. Panggung 3D bergulir dengan three.js. Hanya dipasang di layar lebar,
-      saat WebGL tersedia, dan saat pengguna tidak meminta pengurangan gerak.
-
-   Tanpa berkas ini halaman tetap lengkap: keenam babak tampil berurutan,
-   keempat piring dan angkanya tampil sebagai daftar.
-   ========================================================= */
-
-const hematGerak = window.matchMedia('(prefers-reduced-motion: reduce)');
-const cukupLebar = window.matchMedia('(min-width: 760px)');
-
-/* =========================================================
-   Kepala halaman: latar muncul setelah digulir
-   ========================================================= */
+/* ========================================================
+   Bilah atas
+   ======================================================== */
 (function kepala() {
   const atas = document.getElementById('atas');
   if (!atas) return;
-  const perbarui = () => {
-    atas.dataset.lengket = window.scrollY > 24 ? 'ya' : 'tidak';
-  };
-  perbarui();
-  addEventListener('scroll', perbarui, { passive: true });
+  const cek = () => { atas.dataset.lengket = scrollY > 12 ? 'ya' : 'tidak'; };
+  cek();
+  addEventListener('scroll', cek, { passive: true });
 })();
 
-/* =========================================================
-   Pemilih piring
+/* ========================================================
+   Hiasan latar
+   Tiap bentuk bergeser dengan laju sendiri saat halaman digulir. Lajunya
+   berbeda-beda, dan itu yang membuat latarnya terbaca punya kedalaman,
+   bukan satu bidang warna yang diam.
+   ======================================================== */
+(function hiasan() {
+  const wadah = document.getElementById('hias');
+  if (!wadah || hematGerak.matches) return;
 
-   Bisa digeser dengan jari atau tetikus, dan bisa dipakai lewat titik-titik
-   di bawahnya yang merupakan tombol sungguhan, jadi keyboard tetap bisa.
-   ========================================================= */
+  const bentuk = [...wadah.querySelectorAll('.hias-bentuk')].map((el) => ({
+    el,
+    laju: parseFloat(el.dataset.laju) || 0.2,
+    putar: parseFloat(getComputedStyle(el).getPropertyValue('--p')) || 0,
+  }));
+  if (!bentuk.length) return;
+
+  let menunggu = false;
+  function gambar() {
+    menunggu = false;
+    const y = scrollY;
+    for (const b of bentuk) {
+      const geser = -y * b.laju;
+      const miring = b.putar + y * b.laju * 0.02;
+      b.el.style.transform =
+        `translate(-50%, calc(-50% + ${geser.toFixed(1)}px)) rotate(${miring.toFixed(2)}deg)`;
+    }
+  }
+  addEventListener('scroll', () => {
+    if (menunggu) return;
+    menunggu = true;
+    requestAnimationFrame(gambar);
+  }, { passive: true });
+  gambar();
+})();
+
+/* ========================================================
+   Pemilih piring
+   Tidak memakai 3D sama sekali, jadi tetap jalan di ponsel, tanpa WebGL,
+   dan tanpa panggung.
+   ======================================================== */
 (function pemilihPiring() {
   const seret = document.getElementById('cobaSeret');
-  const barisTombol = document.getElementById('cobaTombol');
-  if (!seret || !barisTombol) return;
+  const tombol = document.getElementById('cobaTombol');
+  const hasil = document.getElementById('cobaHasil');
+  if (!seret || !tombol || !hasil) return;
 
   const kartu = [...seret.querySelectorAll('.piring-kartu')];
-  const tombol = [...barisTombol.querySelectorAll('.titik')];
-  const hasil = [...document.querySelectorAll('.coba-hasil .hasil')];
+  const titik = [...tombol.querySelectorAll('.titik')];
+  const panel = [...hasil.querySelectorAll('.hasil')];
+  const kiri = document.getElementById('cobaKiri');
+  const kanan = document.getElementById('cobaKanan');
   if (kartu.length < 2) return;
 
-  let aktif = 0;
+  let kini = 0;
 
-  function pilih(i) {
-    aktif = (i + kartu.length) % kartu.length;
-    kartu.forEach((k, n) => k.classList.toggle('aktif', n === aktif));
-    hasil.forEach((h, n) => h.classList.toggle('aktif', n === aktif));
-    tombol.forEach((t, n) => {
-      t.classList.toggle('aktif', n === aktif);
-      t.setAttribute('aria-pressed', String(n === aktif));
-    });
+  function pindah(ke, arah) {
+    ke = (ke + kartu.length) % kartu.length;
+    if (ke === kini) return;
+
+    // Arah menentukan dari sisi mana piring baru masuk dan ke sisi mana yang
+    // lama keluar. Tanpa ini pergantiannya selalu terasa ke satu arah,
+    // termasuk saat pengguna jelas-jelas menggeser ke arah sebaliknya.
+    seret.dataset.arah = arah === -1 ? 'mundur' : 'maju';
+
+    const lama = kartu[kini];
+    lama.classList.add('keluar');
+    lama.classList.remove('aktif');
+    // Kelas keluar dilepas setelah transisinya selesai, supaya piring itu
+    // kembali ke posisi tunggu dan siap dipakai lagi nanti.
+    setTimeout(() => lama.classList.remove('keluar'), 640);
+
+    kartu[ke].classList.add('aktif');
+
+    titik[kini].classList.remove('aktif');
+    titik[kini].setAttribute('aria-selected', 'false');
+    titik[ke].classList.add('aktif');
+    titik[ke].setAttribute('aria-selected', 'true');
+
+    panel[kini].classList.remove('aktif');
+    panel[kini].hidden = true;
+    panel[ke].classList.add('aktif');
+    panel[ke].hidden = false;
+
+    kini = ke;
+    document.dispatchEvent(new CustomEvent('piring:ganti', { detail: { indeks: ke } }));
   }
 
-  tombol.forEach((t, n) => t.addEventListener('click', () => pilih(n)));
+  kiri?.addEventListener('click', () => pindah(kini - 1, -1));
+  kanan?.addEventListener('click', () => pindah(kini + 1, 1));
+  titik.forEach((t, i) => t.addEventListener('click', () => pindah(i, i > kini ? 1 : -1)));
 
-  /* Geser. Ambang 55 piksel dipilih supaya ketukan biasa dan gulir vertikal
-     di ponsel tidak terbaca sebagai geseran; touch-action:pan-y di CSS yang
-     menyerahkan gulir vertikal ke browser. */
-  let mulaiX = null, sudahPindah = false;
-
-  seret.addEventListener('pointerdown', (e) => {
-    mulaiX = e.clientX;
-    sudahPindah = false;
-    seret.setPointerCapture(e.pointerId);
+  tombol.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { pindah(kini + 1, 1); titik[kini].focus(); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { pindah(kini - 1, -1); titik[kini].focus(); e.preventDefault(); }
   });
 
-  seret.addEventListener('pointermove', (e) => {
-    if (mulaiX === null || sudahPindah) return;
-    const dx = e.clientX - mulaiX;
-    if (Math.abs(dx) > 55) {
-      pilih(aktif + (dx < 0 ? 1 : -1));
-      sudahPindah = true;
-    }
-  });
-
-  const lepas = (e) => {
+  // Geser dengan jari atau tetikus. Ambangnya 55px supaya ketukan biasa dan
+  // gulir vertikal tidak ikut terhitung sebagai geseran.
+  let mulaiX = null;
+  seret.addEventListener('pointerdown', (e) => { mulaiX = e.clientX; });
+  seret.addEventListener('pointerup', (e) => {
+    if (mulaiX === null) return;
+    const beda = e.clientX - mulaiX;
     mulaiX = null;
-    if (e.pointerId !== undefined && seret.hasPointerCapture?.(e.pointerId)) {
-      seret.releasePointerCapture(e.pointerId);
-    }
-  };
-  seret.addEventListener('pointerup', lepas);
-  seret.addEventListener('pointercancel', lepas);
-
-  seret.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { pilih(aktif + 1); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { pilih(aktif - 1); e.preventDefault(); }
+    if (Math.abs(beda) < 55) return;
+    pindah(kini + (beda < 0 ? 1 : -1), beda < 0 ? 1 : -1);
   });
-
-  pilih(0);
+  seret.addEventListener('pointercancel', () => { mulaiX = null; });
 })();
 
-/* =========================================================
+/* ========================================================
    Panggung 3D
-   ========================================================= */
+   ======================================================== */
 function adaWebGL() {
   try {
     const c = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext &&
-      (c.getContext('webgl2') || c.getContext('webgl')));
-  } catch (e) {
-    return false;
-  }
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch (e) { return false; }
 }
+
+function bentukBulat(l, t, r) {
+  const s = new THREE_.Shape();
+  const x = -l / 2, y = -t / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + l - r, y);
+  s.quadraticCurveTo(x + l, y, x + l, y + r);
+  s.lineTo(x + l, y + t - r);
+  s.quadraticCurveTo(x + l, y + t, x + l - r, y + t);
+  s.lineTo(x + r, y + t);
+  s.quadraticCurveTo(x, y + t, x, y + t - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+let THREE_ = null;
 
 async function pasangPanggung() {
   const kanvas = document.getElementById('pentas');
   const panjang = document.getElementById('ceritaPanjang');
-  const petunjuk = document.getElementById('petunjuk');
-  const dataEl = document.getElementById('dataPiring');
-  const jalurEl = document.getElementById('jalurPiring');
-  if (!kanvas || !panjang || !dataEl || !jalurEl) return;
+  const panggung = document.getElementById('panggung');
+  const simpanan = document.getElementById('dataPiring');
+  const jalur = document.getElementById('jalurPiring');
+  if (!kanvas || !panjang || !panggung || !simpanan || !jalur) return;
   if (!window.gsap || !window.ScrollTrigger) return;
+  if (!cukupLebar.matches || hematGerak.matches || !adaWebGL()) return;
 
-  let piring;
+  let daftar, dasar;
   try {
-    piring = JSON.parse(dataEl.textContent)[0];
-    if (!piring) return;
-  } catch (e) {
-    return;
-  }
-  const dasar = JSON.parse(jalurEl.textContent).dasar;
+    daftar = JSON.parse(simpanan.textContent);
+    dasar = JSON.parse(jalur.textContent).dasar;
+  } catch (e) { return; }
+  if (!daftar || !daftar.length) return;
 
+  // Penanda dipasang sebelum pustakanya diunduh, supaya susunan halaman sudah
+  // benar sejak layar pertama dan tidak berubah bentuk di tengah jalan.
   panjang.dataset.animasi = 'on';
 
-  let THREE;
   try {
-    THREE = await import('three');
+    THREE_ = await import('three');
   } catch (e) {
     delete panjang.dataset.animasi;
     return;
   }
+  const THREE = THREE_;
 
   const babak = gsap.utils.toArray('.babak-teks > .babak');
   gsap.registerPlugin(ScrollTrigger);
 
-  /* -------------------------------------------------------
-     Dasar three.js
-     ------------------------------------------------------- */
-  const renderer = new THREE.WebGLRenderer({
-    canvas: kanvas, alpha: true, antialias: true, powerPreference: 'low-power',
-  });
-  // Di layar 3x, membayar piksel ketiga tidak terlihat bedanya pada foto
-  // tapi melipatgandakan beban isi layar.
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  /* ----- dasar scene ----- */
+  const adegan = new THREE.Scene();
+  const warnaBg = new THREE.Color(
+    getComputedStyle(document.body).backgroundColor || '#EAF7F1'
+  );
 
-  const scene = new THREE.Scene();
-  const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  kamera.position.set(0, 0, 6);
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xBFD8CF, 1.15));
-  const matahari = new THREE.DirectionalLight(0xffffff, 1.5);
-  matahari.position.set(2.5, 4, 3.5);
-  scene.add(matahari);
-
-  function ukur() {
-    const w = kanvas.clientWidth || innerWidth;
-    const h = kanvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false);
-    kamera.aspect = w / h;
-    // Di layar sempit-tinggi benda akan terpotong kalau jarak kameranya tetap,
-    // karena bidang pandang vertikal yang dipatok. Kamera mundur sebanding
-    // dengan seberapa sempit layarnya.
+  const kamera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+  function pasangKamera() {
+    kamera.aspect = innerWidth / innerHeight;
     kamera.position.z = 6 * Math.max(1, 1.35 / kamera.aspect);
     kamera.updateProjectionMatrix();
   }
+  pasangKamera();
 
-  /* -------------------------------------------------------
-     Piring
-     ------------------------------------------------------- */
-  // Seluruh benda duduk di satu grup yang digeser ke atas. Takarirnya memakai
-  // sepertiga bawah layar; tanpa geseran ini piring dan ponsel jatuh tepat di
-  // atas kalimatnya dan dua-duanya jadi susah dibaca.
+  const perender = new THREE.WebGLRenderer({
+    canvas: kanvas, alpha: true, antialias: true,
+  });
+  perender.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  perender.setSize(innerWidth, innerHeight, false);
+  perender.setClearColor(0x000000, 0);
+  if ('outputColorSpace' in perender) perender.outputColorSpace = THREE.SRGBColorSpace;
+
+  adegan.add(new THREE.AmbientLight(0xffffff, 1.5));
+  const lampuUtama = new THREE.DirectionalLight(0xffffff, 2.3);
+  lampuUtama.position.set(-2.4, 3.4, 4.2);
+  adegan.add(lampuUtama);
+  const lampuIsi = new THREE.DirectionalLight(0xDFF3EC, 1.0);
+  lampuIsi.position.set(3.6, -1.4, 2.0);
+  adegan.add(lampuIsi);
+
   const akar = new THREE.Group();
-  akar.position.y = 0.72;
-  scene.add(akar);
+  adegan.add(akar);
 
+  /* ----- piring -----
+     Fotonya diambil tegak lurus dari atas, jadi ia selalu menghadap kamera.
+     Dimiringkan di sumbu X atau Y, ia langsung terbaca sebagai lembaran
+     kertas setipis nol, dan itu merusak seluruh adegan. Yang boleh berubah
+     cuma perputarannya di bidang layar, posisinya, dan ukurannya. */
   const grupPiring = new THREE.Group();
   akar.add(grupPiring);
+  const putaranPiring = new THREE.Group();
+  grupPiring.add(putaranPiring);
 
-  const tekstur = new THREE.TextureLoader().load(dasar + piring.berkas + '.webp', () => {
+  const bayangKanvas = document.createElement('canvas');
+  bayangKanvas.width = bayangKanvas.height = 256;
+  const bk = bayangKanvas.getContext('2d');
+  const gradBayang = bk.createRadialGradient(128, 128, 10, 128, 128, 126);
+  gradBayang.addColorStop(0, 'rgba(10,60,52,0.30)');
+  gradBayang.addColorStop(0.62, 'rgba(10,60,52,0.13)');
+  gradBayang.addColorStop(1, 'rgba(10,60,52,0)');
+  bk.fillStyle = gradBayang;
+  bk.fillRect(0, 0, 256, 256);
+  const bayang = new THREE.Mesh(
+    new THREE.CircleGeometry(2.0, 48),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(bayangKanvas),
+      transparent: true, depthWrite: false,
+    })
+  );
+  bayang.position.set(0.1, -0.16, -0.06);
+  putaranPiring.add(bayang);
+
+  const muatTekstur = new THREE.TextureLoader();
+  function ambilTekstur(berkas, saatSiap) {
+    return muatTekstur.load(dasar + berkas + '.webp', (t) => {
+      if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+      if (saatSiap) saatSiap(t);
+    });
+  }
+
+  const bahanPiring = new THREE.MeshBasicMaterial({ transparent: true });
+  bahanPiring.map = ambilTekstur(daftar[0].berkas, () => {
     kanvas.dataset.siap = 'ya';
     panjang.dataset.siap = 'ya';
   });
-  tekstur.colorSpace = THREE.SRGBColorSpace;
-  tekstur.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const piring = new THREE.Mesh(new THREE.CircleGeometry(1.45, 64), bahanPiring);
+  putaranPiring.add(piring);
 
-  // Foto piringnya sudah punya pencahayaan sendiri, jadi materialnya tidak
-  // ikut disinari lampu scene: kalau ikut, warnanya jadi dua kali tercahayai
-  // dan nasi putihnya hangus.
-  const mesPiring = new THREE.Mesh(
-    new THREE.CircleGeometry(1.45, 72),
-    new THREE.MeshBasicMaterial({ map: tekstur, transparent: true })
-  );
-  grupPiring.add(mesPiring);
+  /* ----- ponsel -----
+     Ukurannya memakai perbandingan ponsel sungguhan: tinggi 2,077 kali lebar,
+     tebal 0,117 kali lebar, dan jari-jari sudut 16,5 persen lebar. Layarnya
+     memakai bentuk bersudut bulat yang sama, dikecilkan setebal bingkainya,
+     bukan persegi lancip di dalam badan yang tumpul. */
+  const L_HP = 0.98;
+  const T_HP = L_HP * 2.077;
+  const D_HP = L_HP * 0.117;
+  const R_HP = L_HP * 0.165;
+  const BINGKAI = L_HP * 0.028;
+  const R_LAYAR = R_HP - BINGKAI;
+  const L_LAYAR = L_HP - BINGKAI * 2;
+  const T_LAYAR = T_HP - BINGKAI * 2;
 
-  // Bayangan lembut supaya piringnya duduk di sesuatu, bukan mengambang.
-  const bayangan = new THREE.Mesh(
-    new THREE.CircleGeometry(1.6, 48),
-    new THREE.MeshBasicMaterial({
-      map: teksturBayangan(), transparent: true, depthWrite: false, opacity: 0,
-    })
-  );
-  bayangan.position.z = -0.02;
-  grupPiring.add(bayangan);
-
-  function teksturBayangan() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const r = g.createRadialGradient(64, 64, 8, 64, 64, 62);
-    r.addColorStop(0, 'rgba(90,140,120,.5)');
-    r.addColorStop(1, 'rgba(90,140,120,0)');
-    g.fillStyle = r;
-    g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
-
-  /* -------------------------------------------------------
-     Ponsel: badan bersudut bulat yang benar-benar punya tebal
-     ------------------------------------------------------- */
+  const ponselLuar = new THREE.Group();
+  ponselLuar.scale.setScalar(0.84);
+  ponselLuar.visible = false;
+  akar.add(ponselLuar);
   const grupPonsel = new THREE.Group();
-  grupPonsel.visible = false;
-  akar.add(grupPonsel);
+  ponselLuar.add(grupPonsel);
 
-  const LEBAR_HP = 1.0, TINGGI_HP = 2.05, SUDUT_HP = 0.16;
+  const badan = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(bentukBulat(L_HP, T_HP, R_HP), {
+      depth: D_HP - 0.03, bevelEnabled: true,
+      bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 4,
+      curveSegments: 20,
+    }),
+    new THREE.MeshStandardMaterial({ color: 0x1B2A26, roughness: 0.42, metalness: 0.62 })
+  );
+  badan.position.z = -D_HP / 2;
+  grupPonsel.add(badan);
 
-  function bentukKotakBulat(w, h, r) {
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2 + r, -h / 2);
-    s.lineTo(w / 2 - r, -h / 2);
-    s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
-    s.lineTo(w / 2, h / 2 - r);
-    s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
-    s.lineTo(-w / 2 + r, h / 2);
-    s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
-    s.lineTo(-w / 2, -h / 2 + r);
-    s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-    return s;
+  // Rangka samping dengan kilau lebih tinggi. Tanpa ini badannya terbaca
+  // seperti satu balok plastik; garis terang di tepinya yang membuatnya
+  // terbaca sebagai perangkat.
+  const rangka = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(bentukBulat(L_HP + 0.012, T_HP + 0.012, R_HP + 0.006), {
+      depth: D_HP * 0.44, bevelEnabled: true,
+      bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3,
+      curveSegments: 20,
+    }),
+    new THREE.MeshStandardMaterial({ color: 0x9FB3AD, roughness: 0.22, metalness: 0.95 })
+  );
+  rangka.position.z = -D_HP * 0.22;
+  grupPonsel.add(rangka);
+
+  function geometriLayar(l, t, r) {
+    const g = new THREE.ShapeGeometry(bentukBulat(l, t, r), 20);
+    const pos = g.attributes.position;
+    const uv = [];
+    for (let i = 0; i < pos.count; i++) {
+      uv.push((pos.getX(i) + l / 2) / l, (pos.getY(i) + t / 2) / t);
+    }
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    return g;
   }
 
-  const geoBadan = new THREE.ExtrudeGeometry(
-    bentukKotakBulat(LEBAR_HP, TINGGI_HP, SUDUT_HP),
-    { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014, bevelSegments: 3, curveSegments: 14 }
-  );
-  geoBadan.center();
-  grupPonsel.add(new THREE.Mesh(geoBadan, new THREE.MeshStandardMaterial({
-    color: 0x16231F, roughness: 0.34, metalness: 0.55,
-  })));
+  /* Jendela bidik yang sebenarnya.
+     Layarnya bukan gambar tempelan: ada kamera kedua yang dipasang di modul
+     kamera di punggung ponsel, menghadap ke arah yang sama dengan punggung
+     itu. Apa yang dilihatnya dirender ke tekstur, dan tekstur itulah yang
+     dipasang di layar. Jadi kalau ponselnya berputar, isi layarnya ikut
+     bergeser, karena memang benar-benar melihat piringnya. */
+  const sasaran = new THREE.WebGLRenderTarget(440, 940, {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+  });
+  if ('colorSpace' in sasaran.texture) sasaran.texture.colorSpace = THREE.SRGBColorSpace;
 
-  // Layar
-  const kLayar = document.createElement('canvas');
-  kLayar.width = 460; kLayar.height = 940;
-  const gLayar = kLayar.getContext('2d');
-  const tekLayar = new THREE.CanvasTexture(kLayar);
-  tekLayar.colorSpace = THREE.SRGBColorSpace;
+  const kameraBidik = new THREE.PerspectiveCamera(64, L_LAYAR / T_LAYAR, 0.1, 60);
+  kameraBidik.position.set(-L_HP * 0.22, T_HP * 0.3, -D_HP);
+  grupPonsel.add(kameraBidik);
 
-  const mesLayar = new THREE.Mesh(
-    new THREE.PlaneGeometry(LEBAR_HP - 0.085, TINGGI_HP - 0.085),
-    new THREE.MeshBasicMaterial({ map: tekLayar })
-  );
-  mesLayar.position.z = 0.056;
-  grupPonsel.add(mesLayar);
-
-  /* -------------------------------------------------------
-     Apa yang digambar di layar ponsel
-     ------------------------------------------------------- */
-  const keadaan = { tahap: 'kamera', pindai: 0, angka: 0, terakhir: '' };
-
-  function layarPerluDigambar() {
-    const kunci = keadaan.tahap + '|' + keadaan.pindai.toFixed(2) + '|' + Math.round(keadaan.angka);
-    if (kunci === keadaan.terakhir) return false;
-    keadaan.terakhir = kunci;
-    return true;
+  // Tiap bingkai kamera ini diarahkan ke piring. Menyetelnya sekali saja
+  // tidak cukup: ponselnya bergerak dan berputar sepanjang adegan, dan kalau
+  // arahnya tidak ikut, piringnya keluar dari bidikan di tengah jalan.
+  const titikPiring = new THREE.Vector3();
+  function arahkanBidik() {
+    grupPiring.getWorldPosition(titikPiring);
+    kameraBidik.lookAt(titikPiring);
   }
 
-  function gambarLayar() {
-    const W = kLayar.width, H = kLayar.height;
-    const g = gLayar;
-    g.clearRect(0, 0, W, H);
+  const layar = new THREE.Mesh(
+    geometriLayar(L_LAYAR, T_LAYAR, R_LAYAR),
+    new THREE.MeshBasicMaterial({ map: sasaran.texture })
+  );
+  layar.position.z = D_HP / 2 + 0.002;
+  grupPonsel.add(layar);
 
-    if (keadaan.tahap === 'hasil') {
-      g.fillStyle = '#FFFFFF';
-      g.fillRect(0, 0, W, H);
+  // Lapisan antarmuka di atas jendela bidik: bingkai bidik, garis sapuan,
+  // lalu panel hasil. Transparan, jadi jendela bidiknya tetap terlihat.
+  const kanvasUI = document.createElement('canvas');
+  kanvasUI.width = 440; kanvasUI.height = 940;
+  const ui = kanvasUI.getContext('2d');
+  const teksturUI = new THREE.CanvasTexture(kanvasUI);
+  if ('colorSpace' in teksturUI) teksturUI.colorSpace = THREE.SRGBColorSpace;
 
-      g.fillStyle = '#5B6B66';
-      g.font = '600 26px Nunito, sans-serif';
-      g.fillText('Hasil scan', 34, 74);
+  const lapisUI = new THREE.Mesh(
+    geometriLayar(L_LAYAR, T_LAYAR, R_LAYAR),
+    new THREE.MeshBasicMaterial({ map: teksturUI, transparent: true })
+  );
+  lapisUI.position.z = D_HP / 2 + 0.004;
+  grupPonsel.add(lapisUI);
 
-      g.fillStyle = '#0A857C';
-      g.font = '700 108px Fredoka, Nunito, sans-serif';
-      g.fillText(Math.round(keadaan.angka).toLocaleString('id-ID'), 32, 186);
-      g.fillStyle = '#5B6B66';
-      g.font = '600 28px Nunito, sans-serif';
-      g.fillText('g CO2', 34, 228);
+  // Poni dan modul kamera di punggung.
+  const poni = new THREE.Mesh(
+    geometriLayar(L_HP * 0.34, L_HP * 0.1, L_HP * 0.05),
+    new THREE.MeshBasicMaterial({ color: 0x0B1512 })
+  );
+  poni.position.set(0, T_HP * 0.395, D_HP / 2 + 0.006);
+  grupPonsel.add(poni);
 
-      let y = 290;
-      g.font = '400 27px Nunito, sans-serif';
-      for (const it of piring.item) {
-        g.strokeStyle = '#E4E9E8';
-        g.lineWidth = 2;
-        g.beginPath(); g.moveTo(32, y - 32); g.lineTo(W - 32, y - 32); g.stroke();
-        g.fillStyle = '#12201D';
-        g.fillText(it.nama, 34, y);
-        g.fillStyle = '#12201D';
-        g.font = '700 27px Nunito, sans-serif';
-        const t = it.gram + ' g';
-        g.fillText(t, W - 34 - g.measureText(t).width, y);
-        g.font = '400 27px Nunito, sans-serif';
-        y += 64;
+  const modul = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(bentukBulat(L_HP * 0.54, L_HP * 0.54, L_HP * 0.16), {
+      depth: 0.03, bevelEnabled: true, bevelThickness: 0.006,
+      bevelSize: 0.006, bevelSegments: 2, curveSegments: 14,
+    }),
+    new THREE.MeshStandardMaterial({ color: 0x24332E, roughness: 0.35, metalness: 0.7 })
+  );
+  modul.position.set(-L_HP * 0.22, T_HP * 0.3, -D_HP - 0.03);
+  modul.rotation.y = Math.PI;
+  grupPonsel.add(modul);
+
+  const kacaLensa = new THREE.MeshStandardMaterial({
+    color: 0x0A1210, roughness: 0.08, metalness: 0.9,
+  });
+  const cincinLensa = new THREE.MeshStandardMaterial({
+    color: 0x7E918C, roughness: 0.25, metalness: 0.95,
+  });
+  [[-0.12, 0.11], [0.11, 0.11], [-0.005, -0.12]].forEach(([lx, ly]) => {
+    const cincin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 24), cincinLensa);
+    cincin.rotation.x = Math.PI / 2;
+    cincin.position.set(-L_HP * 0.22 + lx, T_HP * 0.3 + ly, -D_HP - 0.05);
+    grupPonsel.add(cincin);
+    const kaca = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.034, 24), kacaLensa);
+    kaca.rotation.x = Math.PI / 2;
+    kaca.position.set(-L_HP * 0.22 + lx, T_HP * 0.3 + ly, -D_HP - 0.056);
+    grupPonsel.add(kaca);
+  });
+
+  /* ----- antarmuka layar ----- */
+  const keadaan = { tahap: 'bidik', sapu: 0, angka: 0, indeks: 0 };
+
+  function sudutBulat(c, x, y, l, t, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + l, y, x + l, y + t, r);
+    c.arcTo(x + l, y + t, x, y + t, r);
+    c.arcTo(x, y + t, x, y, r);
+    c.arcTo(x, y, x + l, y, r);
+    c.closePath();
+  }
+
+  function gambarUI() {
+    const W = kanvasUI.width, H = kanvasUI.height;
+    ui.clearRect(0, 0, W, H);
+
+    if (keadaan.tahap === 'bidik' || keadaan.tahap === 'pindai') {
+      const m = 54, p = 74;
+      ui.strokeStyle = '#2FE3CE';
+      ui.lineWidth = 7;
+      ui.lineCap = 'round';
+      [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]
+        .forEach(([x, y, sx, sy]) => {
+          ui.beginPath();
+          ui.moveTo(x + sx * p, y);
+          ui.lineTo(x, y);
+          ui.lineTo(x, y + sy * p);
+          ui.stroke();
+        });
+
+      if (keadaan.tahap === 'pindai') {
+        const y = m + keadaan.sapu * (H - m * 2);
+        const g = ui.createLinearGradient(0, y - 90, 0, y + 90);
+        g.addColorStop(0, 'rgba(47,227,206,0)');
+        g.addColorStop(0.5, 'rgba(47,227,206,0.5)');
+        g.addColorStop(1, 'rgba(47,227,206,0)');
+        ui.fillStyle = g;
+        ui.fillRect(m, y - 90, W - m * 2, 180);
+        ui.strokeStyle = '#2FE3CE';
+        ui.lineWidth = 5;
+        ui.beginPath(); ui.moveTo(m, y); ui.lineTo(W - m, y); ui.stroke();
       }
 
-      if (piring.saran) {
-        g.fillStyle = '#E6FBFA';
-        bulat(g, 28, y - 10, W - 56, 128, 22); g.fill();
-        g.fillStyle = '#064D47';
-        g.font = '700 25px Nunito, sans-serif';
-        bungkus(g, 'Tukar ' + piring.saran.dari.toLowerCase() + ' dengan ' +
-          piring.saran.ke.toLowerCase() + ': hemat ' + piring.saran.hemat + ' g.',
-          50, y + 32, W - 100, 34);
-      }
-      tekLayar.needsUpdate = true;
+      ui.fillStyle = 'rgba(8,22,19,0.72)';
+      sudutBulat(ui, W / 2 - 160, H - 150, 320, 62, 31);
+      ui.fill();
+      ui.fillStyle = '#EAFBF7';
+      ui.font = '500 27px Poppins, sans-serif';
+      ui.textAlign = 'center';
+      ui.fillText(keadaan.tahap === 'pindai' ? 'Membaca piring...' : 'Arahkan ke piring',
+        W / 2, H - 110);
       return;
     }
 
-    // Jendela bidik: gelap, dengan empat sudut bingkai.
-    g.fillStyle = '#0E1815';
-    g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(234,247,241,.1)';
-    g.fillRect(0, 0, W, H);
+    // Tahap hasil: layar penuh, angka besar, tiap lauk satu baris.
+    const d = daftar[keadaan.indeks];
+    ui.fillStyle = '#FFFFFF';
+    sudutBulat(ui, 0, 0, W, H, 54);
+    ui.fill();
 
-    const m = 58, p = 74;
-    g.strokeStyle = '#30D5C8';
-    g.lineWidth = 9;
-    g.lineCap = 'round';
-    const sudut = [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]];
-    for (const [x, y, sx, sy] of sudut) {
-      g.beginPath();
-      g.moveTo(x + sx * p, y); g.lineTo(x, y); g.lineTo(x, y + sy * p);
-      g.stroke();
+    ui.textAlign = 'left';
+    ui.fillStyle = '#6B7F7A';
+    ui.font = '500 23px Poppins, sans-serif';
+    ui.fillText('Hasil scan', 44, 92);
+
+    ui.fillStyle = '#0A857C';
+    ui.font = '700 86px Fredoka, Poppins, sans-serif';
+    ui.fillText(Math.round(keadaan.angka).toLocaleString('id-ID'), 44, 186);
+    ui.fillStyle = '#6B7F7A';
+    ui.font = '500 27px Poppins, sans-serif';
+    ui.fillText('g CO2', 44, 228);
+
+    let y = 290;
+    ui.font = '500 27px Poppins, sans-serif';
+    for (const it of d.item) {
+      ui.fillStyle = '#132522';
+      ui.fillText(it.nama, 44, y);
+      ui.textAlign = 'right';
+      ui.fillStyle = '#445A55';
+      ui.fillText(it.gram + ' g', W - 44, y);
+      ui.textAlign = 'left';
+      ui.strokeStyle = '#E4EFEC';
+      ui.lineWidth = 2;
+      ui.beginPath(); ui.moveTo(44, y + 24); ui.lineTo(W - 44, y + 24); ui.stroke();
+      y += 70;
     }
 
-    if (keadaan.tahap === 'pindai') {
-      const y = m + (H - m * 2) * keadaan.pindai;
-      const grad = g.createLinearGradient(0, y - 70, 0, y + 70);
-      grad.addColorStop(0, 'rgba(48,213,200,0)');
-      grad.addColorStop(.5, 'rgba(48,213,200,.55)');
-      grad.addColorStop(1, 'rgba(48,213,200,0)');
-      g.fillStyle = grad;
-      g.fillRect(m, y - 70, W - m * 2, 140);
-      g.strokeStyle = '#30D5C8'; g.lineWidth = 4;
-      g.beginPath(); g.moveTo(m, y); g.lineTo(W - m, y); g.stroke();
+    if (d.saran_teks) {
+      ui.font = '500 24px Poppins, sans-serif';
+      const baris = [];
+      let kini = '';
+      for (const k of d.saran_teks.split(' ')) {
+        if (kini && ui.measureText(kini + k).width > W - 136) { baris.push(kini); kini = ''; }
+        kini += k + ' ';
+      }
+      if (kini.trim()) baris.push(kini);
+
+      const tinggi = baris.length * 34 + 36;
+      ui.fillStyle = '#E2F6F2';
+      sudutBulat(ui, 44, y + 14, W - 88, tinggi, 22);
+      ui.fill();
+      ui.fillStyle = '#064D47';
+      baris.forEach((b, i) => ui.fillText(b.trim(), 68, y + 54 + i * 34));
     }
-
-    g.fillStyle = '#EAF7F1';
-    g.font = '600 26px Nunito, sans-serif';
-    const l = keadaan.tahap === 'pindai' ? 'Membaca piring...' : 'Arahkan ke piring';
-    g.fillText(l, (W - g.measureText(l).width) / 2, H - 92);
-
-    tekLayar.needsUpdate = true;
+    teksturUI.needsUpdate = true;
   }
 
-  function bulat(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
+  function perbaruiUI() { gambarUI(); teksturUI.needsUpdate = true; }
+  perbaruiUI();
 
-  function bungkus(g, teks, x, y, lebar, tinggiBaris) {
-    const kata = teks.split(' ');
-    let baris = '';
-    for (const k of kata) {
-      const coba = baris ? baris + ' ' + k : k;
-      if (g.measureText(coba).width > lebar && baris) {
-        g.fillText(baris, x, y); y += tinggiBaris; baris = k;
-      } else baris = coba;
-    }
-    if (baris) g.fillText(baris, x, y);
-  }
-
-  /* -------------------------------------------------------
-     Label tiap lauk, dan keping XP
-     ------------------------------------------------------- */
-  function sprite(gambar, lebarDunia) {
-    const t = new THREE.CanvasTexture(gambar);
-    t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
-    s.scale.set(lebarDunia, lebarDunia * gambar.height / gambar.width, 1);
-    s.material.opacity = 0;
-    return s;
-  }
-
-  function kanvasLabel(judul, nilai) {
+  /* ----- label dan keping ----- */
+  function kanvasLabel(nama, gram) {
     const c = document.createElement('canvas');
+    const x = c.getContext('2d');
+    x.font = '600 30px Fredoka, Poppins, sans-serif';
+    const l1 = x.measureText(nama).width;
+    x.font = '700 34px Fredoka, Poppins, sans-serif';
+    const l2 = x.measureText(gram + ' g CO2').width;
+    c.width = Math.ceil(Math.max(l1, l2)) + 64;
+    c.height = 122;
     const g = c.getContext('2d');
-    g.font = '700 30px Nunito, sans-serif';
-    const w1 = g.measureText(judul).width;
-    g.font = '700 30px Fredoka, Nunito, sans-serif';
-    const w2 = g.measureText(nilai).width;
-    c.width = Math.ceil(Math.max(w1, w2)) + 62;
-    c.height = 116;
-    const h = c.getContext('2d');
-    h.fillStyle = '#FFFFFF';
-    bulat(h, 3, 3, c.width - 6, c.height - 6, 26); h.fill();
-    h.fillStyle = '#12201D';
-    h.font = '700 30px Nunito, sans-serif';
-    h.fillText(judul, 31, 48);
-    h.fillStyle = '#0A857C';
-    h.font = '700 30px Fredoka, Nunito, sans-serif';
-    h.fillText(nilai, 31, 90);
+    g.fillStyle = '#FFFFFF';
+    sudutBulat(g, 0, 0, c.width, c.height, 26);
+    g.fill();
+    g.fillStyle = '#132522';
+    g.font = '600 30px Fredoka, Poppins, sans-serif';
+    g.fillText(nama, 32, 48);
+    g.fillStyle = '#0A857C';
+    g.font = '700 34px Fredoka, Poppins, sans-serif';
+    g.fillText(gram + ' g CO2', 32, 94);
     return c;
   }
 
   function kanvasKeping(teks) {
     const c = document.createElement('canvas');
-    c.width = 190; c.height = 92;
+    const x = c.getContext('2d');
+    x.font = '700 42px Fredoka, Poppins, sans-serif';
+    c.width = Math.ceil(x.measureText(teks).width) + 70;
+    c.height = 96;
     const g = c.getContext('2d');
-    g.fillStyle = '#F5A623';
-    bulat(g, 3, 3, 184, 86, 43); g.fill();
-    g.fillStyle = '#4A3307';
-    g.font = '700 38px Fredoka, Nunito, sans-serif';
-    g.fillText(teks, (190 - g.measureText(teks).width) / 2, 60);
+    g.fillStyle = '#F0A92B';
+    sudutBulat(g, 0, 0, c.width, c.height, 48);
+    g.fill();
+    g.fillStyle = '#4A2E05';
+    g.font = '700 42px Fredoka, Poppins, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(teks, c.width / 2, 63);
     return c;
   }
 
-  // Satu label per lauk, maksimal tiga supaya tidak menutupi piringnya.
-  const label = piring.item.slice(0, 3).map((it) => {
-    const s = sprite(kanvasLabel(it.nama, it.gram + ' g CO2'), 1.2);
+  function sprite(kanvasSumber, tinggi) {
+    const t = new THREE.CanvasTexture(kanvasSumber);
+    if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: t, transparent: true, opacity: 0, depthTest: false,
+    }));
+    s.scale.set(tinggi * (kanvasSumber.width / kanvasSumber.height), tinggi, 1);
+    return s;
+  }
+
+  const label = daftar[0].item.slice(0, 3).map((it) => {
+    const s = sprite(kanvasLabel(it.nama, it.gram), 0.52);
     akar.add(s);
     return s;
   });
-  // Titik tujuan tiap label, mengelilingi piring.
-  const tujuanLabel = [
-    { x: -2.25, y: 0.5 }, { x: -2.35, y: -0.52 }, { x: -2.1, y: -1.45 },
-  ];
 
   const keping = Array.from({ length: 6 }, () => {
-    const s = sprite(kanvasKeping('+12 XP'), 0.72);
+    const s = sprite(kanvasKeping('+12 XP'), 0.28);
     akar.add(s);
     return s;
   });
-  const jalurKeping = [
-    { x: -1.55, y:  0.26, z: 2.4 }, { x:  1.50, y:  0.38, z: 2.1 },
-    { x: -1.30, y: -0.90, z: 2.6 }, { x:  1.60, y: -0.70, z: 1.9 },
-    { x:  0.10, y:  0.10, z: 2.8 }, { x: -0.35, y: -1.05, z: 2.2 },
-  ];
 
-  /* -------------------------------------------------------
-     Gulir menggerakkan semuanya
+  /* ----- garis waktu -----
+     Panjangnya 6,3 satuan. Enam satuan pertama satu babak masing-masing,
+     sisanya untuk mengosongkan panggung sebelum bagian berikutnya naik. */
+  const TOTAL = 6.3;
 
-     Satu timeline yang di-scrub, enam babak, satu babak satu satuan waktu.
-     Teksnya ikut di timeline yang sama, bukan sebagai pemicu terpisah:
-     pemicu terpisah diukur dari posisi elemen terhadap layar, dan pada bagian
-     setinggi tujuh layar keenamnya menyala berbarengan.
-     ------------------------------------------------------- */
-  const tl = gsap.timeline({
-    defaults: { ease: 'none' },
-    scrollTrigger: { trigger: panjang, start: 'top top', end: 'bottom bottom', scrub: 0.65 },
-  });
-
-  // Babak 0: piring menghadap kamera, berputar pelan.
-  grupPiring.rotation.set(0, 0, 0);
+  akar.position.y = 0.3;
   grupPiring.position.set(0, 0, 0);
-  tl.fromTo(grupPiring.rotation, { x: 0, z: 0 }, { x: -0.12, z: 0.85, duration: 1 }, 0)
-    .fromTo(grupPiring.position, { y: 0.15, z: 0 }, { y: 0.4, z: 0.4, duration: 1 }, 0)
-    .fromTo(bayangan.material, { opacity: 0 }, { opacity: 0.55, duration: .6 }, 0.1);
+  grupPiring.scale.setScalar(0.81);
 
-  // Babak 1: meja dilihat menyerong, piring terus berputar.
-  tl.to(grupPiring.rotation, { x: -0.62, z: 2.3, duration: 1 }, 1)
-    .to(grupPiring.position, { y: 0.55, z: -0.5, duration: 1 }, 1);
+  const tl = gsap.timeline({
+    scrollTrigger: {
+      trigger: panjang, start: 'top top', end: 'bottom bottom',
+      scrub: 0.65, invalidateOnRefresh: true,
+    },
+  });
 
-  // Babak 2: ponsel naik dari bawah layar sambil berputar tegak.
-  tl.to(grupPiring.position, { x: -1.05, y: 0.35, z: -1.9, duration: 1 }, 2)
-    .to(grupPiring.rotation, { x: -0.5, z: 3.1, duration: 1 }, 2)
-    .set(grupPonsel, { visible: true }, 2)
-    .fromTo(grupPonsel.position,
-      { x: 1.75, y: -3.0, z: 0.4 },
-      { x: 1.45, y: -0.05, z: 0.6, duration: 1, ease: 'power2.out' }, 2)
-    .fromTo(grupPonsel.rotation,
-      { x: 0.55, y: -1.15, z: 0.42 }, { x: -0.06, y: -0.34, z: 0.02, duration: 1 }, 2);
+  // Babak 0 ke 1: piring berputar di tempat dan sedikit membesar.
+  tl.to(grupPiring.rotation, { z: -0.9, duration: 1, ease: 'none' }, 0)
+    .to(grupPiring.scale, { x: 0.92, y: 0.92, z: 0.92, duration: 1, ease: 'power1.inOut' }, 0)
+    .to(akar.position, { y: 0.52, duration: 1, ease: 'power1.inOut' }, 0);
 
-  // Babak 3: pemindaian. Garis menyapu layar, lalu tiap lauk terbang keluar.
-  tl.to(keadaan, { pindai: 1, duration: .7, onUpdate: tandaiTahap('pindai') }, 3)
-    .to(grupPonsel.rotation, { y: -0.2, duration: 1 }, 3)
-    .to(grupPiring.position, { x: -0.95, z: -2.6, duration: 1 }, 3);
+  // Babak 1 ke 2: piring mundur ke kiri-belakang, ponsel naik dari bawah
+  // bingkai sambil berputar tegak dan berhenti di depan piring.
+  tl.to(grupPiring.rotation, { z: -2.2, duration: 1.1, ease: 'none' }, 1)
+    .to(grupPiring.position, { x: -0.78, y: 0.22, z: -2.35, duration: 1.1, ease: 'power2.inOut' }, 1)
+    .to(grupPiring.scale, { x: 0.62, y: 0.62, z: 0.62, duration: 1.1, ease: 'power2.inOut' }, 1);
 
+  tl.add(() => { ponselLuar.visible = true; }, 1.02);
+  tl.fromTo(ponselLuar.position,
+    { x: 1.4, y: -3.3, z: 1.1 },
+    { x: 0.62, y: -0.14, z: 1.62, duration: 1.05, ease: 'power2.out' }, 1.05);
+  tl.fromTo(ponselLuar.rotation,
+    { x: 0.5, y: -0.95, z: 0.42 },
+    { x: 0.05, y: -0.34, z: 0.02, duration: 1.05, ease: 'power2.out' }, 1.05);
+
+  // Babak 2 ke 3: tiap lauk terbang keluar dari piring.
+  const tujuanLabel = [
+    { x: -2.25, y: 0.3 }, { x: -2.35, y: -0.72 }, { x: -2.1, y: -1.6 },
+  ];
   label.forEach((s, i) => {
-    const t = tujuanLabel[i % tujuanLabel.length];
+    const t = tujuanLabel[i] || tujuanLabel[0];
     tl.fromTo(s.position,
-      { x: -0.95, y: 0.35, z: -2.2 },
-      { x: t.x, y: t.y, z: 0.8, duration: .55, ease: 'power2.out' }, 3.5 + i * 0.12)
-      .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: .3 }, 3.5 + i * 0.12);
+      { x: -1.05, y: 0.22, z: -2.0 },
+      { x: t.x, y: t.y, z: 0.8, duration: 0.6, ease: 'back.out(1.5)' }, 2.95 + i * 0.16)
+      .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.95 + i * 0.16);
   });
 
-  // Babak 4: hasil dan angkanya naik.
-  tl.add(() => { keadaan.tahap = 'hasil'; }, 4.05)
-    .to(keadaan, { angka: piring.total, duration: .85, onUpdate: tandaiTahap('hasil') }, 4.1)
-    .to(grupPonsel.position, { x: 0.2, y: -0.05, duration: 1 }, 4)
-    .to(grupPonsel.rotation, { y: -0.08, duration: 1 }, 4)
-    .to(grupPiring.position, { x: -2.5, z: -4.2, duration: 1 }, 4);
+  // Babak 3 ke 4: ponsel maju sedikit sambil hasilnya muncul.
+  tl.to(ponselLuar.position, { x: 0.5, z: 2.0, duration: 0.9, ease: 'power2.inOut' }, 3.95)
+    .to(ponselLuar.rotation, { y: -0.12, duration: 0.9, ease: 'power2.inOut' }, 3.95);
 
+  // Label menepi supaya tidak menumpuk dengan keping XP.
   label.forEach((s, i) => {
-    tl.to(s.material, { opacity: 0, duration: .3 }, 4.2 + i * 0.07)
-      .to(s.position, { x: 0.2, y: -0.05, z: 0.4, duration: .5 }, 4.2 + i * 0.07);
+    tl.to(s.material, { opacity: 0, duration: 0.3 }, 4.6 + i * 0.05);
   });
 
-  // Babak 5: keping XP meledak ke arah kamera, sebagian melewatinya.
+  // Babak 4 ke 5: keping XP meledak ke arah kamera. Tujuannya dihitung dari
+  // bingkai kamera: setengah tinggi yang terlihat pada jarak z adalah
+  // (jarak kamera - z) * tan(21 derajat), dikurangi tinggi akar dan setengah
+  // tinggi kepingnya sendiri.
+  const jalurKeping = [
+    { x: -1.6, y: 0.2, z: 2.4 }, { x: 1.55, y: 0.34, z: 2.1 },
+    { x: -1.35, y: -1.0, z: 2.6 }, { x: 1.62, y: -0.78, z: 1.9 },
+    { x: -0.85, y: 0.62, z: 2.8 }, { x: -0.3, y: -1.15, z: 2.2 },
+  ];
   keping.forEach((s, i) => {
     const j = jalurKeping[i % jalurKeping.length];
     tl.fromTo(s.position,
-      { x: 0.2, y: -0.05, z: 0.6 },
-      { x: j.x, y: j.y, z: j.z, duration: .55, ease: 'power1.out' }, 4.95 + i * 0.055)
-      .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: .22 }, 4.95 + i * 0.055)
-      .to(s.material, { opacity: 0, duration: .28 }, 5.42 + i * 0.055);
+      { x: 0.55, y: -0.05, z: 1.6 },
+      { x: j.x, y: j.y, z: j.z, duration: 0.55, ease: 'power1.out' }, 5.0 + i * 0.05)
+      .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.22 }, 5.0 + i * 0.05)
+      .to(s.material, { opacity: 0, duration: 0.3 }, 5.46 + i * 0.05);
   });
-  tl.to(grupPonsel.position, { y: -0.22, duration: .8 }, 5.2)
-    .to(grupPonsel.rotation, { x: -0.22, duration: .8 }, 5.2);
 
-  function tandaiTahap(t) {
-    return function () { keadaan.tahap = t; };
-  }
+  /* Pengosongan panggung.
+     Sebelumnya piring dan ponsel berhenti di tengah agak ke kiri, lalu
+     bagian berikutnya naik menutupi keduanya. Yang terbaca: dua benda
+     tertinggal di tengah layar tanpa alasan. Sekarang keduanya berpisah dan
+     keluar bingkai lebih dulu, jadi bagian berikutnya datang ke panggung
+     yang memang sudah kosong. */
+  tl.to(ponselLuar.position, { x: 4.3, y: -2.8, z: 0.4, duration: 0.55, ease: 'power2.in' }, 5.75)
+    .to(ponselLuar.rotation, { y: -0.95, z: -0.3, duration: 0.55, ease: 'power2.in' }, 5.75)
+    .to(ponselLuar.scale, { x: 0.5, y: 0.5, z: 0.5, duration: 0.55, ease: 'power2.in' }, 5.75)
+    .to(grupPiring.position, { x: -3.2, y: 2.1, z: -4.2, duration: 0.55, ease: 'power2.in' }, 5.78)
+    .to(grupPiring.rotation, { z: -3.4, duration: 0.55, ease: 'none' }, 5.78)
+    .to(bahanPiring, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 5.85)
+    .to(bayang.material, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 5.85);
 
-  // Teks babak: satu terlihat pada satu waktu.
+  // Takarir ikut garis waktu yang sama, bukan pemicu sendiri-sendiri.
+  // Dengan pemicu terpisah, start-nya diukur terhadap layar, bukan terhadap
+  // kemajuan garis waktu, jadi keenamnya menyala berbarengan.
   gsap.set(babak, { opacity: 0, y: 24 });
+  // Babak pertama sudah terbaca sejak layar pertama, tidak perlu menunggu
+  // digulir: ia bagian dari layar pembuka, bukan babak yang datang kemudian.
+  gsap.set(babak[0], { opacity: 1, y: 0 });
   babak.forEach((b, i) => {
-    tl.to(b, { opacity: 1, y: 0, duration: .26, ease: 'power2.out' }, i + 0.08);
-    if (i < babak.length - 1) {
-      tl.to(b, { opacity: 0, y: -24, duration: .22, ease: 'power2.in' }, i + 0.80);
-    }
+    if (i > 0) tl.to(b, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, i - 0.02);
+    const keluar = i === babak.length - 1 ? 5.8 : i + 0.88;
+    tl.to(b, { opacity: 0, y: -24, duration: 0.22, ease: 'power2.in' }, keluar);
   });
 
-  if (petunjuk) {
-    gsap.to(petunjuk, {
-      opacity: 0, duration: .3,
-      scrollTrigger: { trigger: panjang, start: 'top top-=60', toggleActions: 'play none none reverse' },
-    });
-  }
+  const petunjuk = document.getElementById('petunjuk');
+  if (petunjuk) tl.to(petunjuk, { opacity: 0, duration: 0.2 }, 0.1);
 
-  /* -------------------------------------------------------
-     Menggambar
+  tl.totalDuration(TOTAL);
 
-     Hanya berjalan saat bagian ceritanya terlihat. Di luar itu kanvasnya
-     diam: tidak ada gunanya membakar GPU untuk sesuatu yang tidak di layar.
-     ------------------------------------------------------- */
+  /* ----- gelung gambar ----- */
   let jalan = false;
-  let bingkai = 0;
+  let jam = 0;
 
-  function gambar() {
-    if (!jalan) return;
-    bingkai = requestAnimationFrame(gambar);
-    if (layarPerluDigambar()) gambarLayar();
-    renderer.render(scene, kamera);
+  function perlubidik() {
+    return ponselLuar.visible && keadaan.tahap !== 'hasil';
   }
 
-  const pengamat = new IntersectionObserver(([e]) => {
-    jalan = e.isIntersecting;
-    kanvas.style.visibility = jalan ? 'visible' : 'hidden';
-    if (jalan && !bingkai) gambar();
-    if (!jalan) { cancelAnimationFrame(bingkai); bingkai = 0; }
+  const MULAI_PINDAI = 2.05;
+  const MULAI_HASIL = 3.95;
+
+  function tahapDariWaktu() {
+    const w = tl.time();
+    let tahap, sapu = 0, angka = 0;
+
+    if (w < MULAI_PINDAI) {
+      tahap = 'bidik';
+    } else if (w < MULAI_HASIL) {
+      tahap = 'pindai';
+      sapu = Math.min(1, Math.max(0, (w - 2.1) / 0.85));
+    } else {
+      tahap = 'hasil';
+      const maju = Math.min(1, Math.max(0, (w - 3.98) / 0.9));
+      // Melambat di ujung, seperti penghitung yang mengunci di angka akhir.
+      angka = daftar[keadaan.indeks].total * (1 - (1 - maju) * (1 - maju));
+    }
+
+    // Digambar ulang hanya saat ada yang benar-benar berubah. Menggambar tiap
+    // bingkai berarti menulis ulang tekstur 440x940 enam puluh kali sedetik
+    // untuk hasil yang sama persis.
+    const berubah =
+      tahap !== keadaan.tahap ||
+      Math.abs(sapu - keadaan.sapu) > 0.004 ||
+      Math.abs(angka - keadaan.angka) > 0.5;
+    if (!berubah) return;
+
+    keadaan.tahap = tahap;
+    keadaan.sapu = sapu;
+    keadaan.angka = angka;
+    perbaruiUI();
+  }
+
+  function gambar(t) {
+    if (!jalan) return;
+    requestAnimationFrame(gambar);
+    const dt = Math.min((t - jam) / 1000 || 0, 0.05);
+    jam = t;
+
+    // Gerak kecil yang jalan sendiri, di atas gerak yang dikendalikan gulir.
+    // Keduanya ada: yang besar ikut gulir, yang halus terus hidup.
+    tahapDariWaktu();
+
+    putaranPiring.rotation.z = -t / 1000 * 0.055;
+    grupPonsel.position.y = Math.sin(t / 1100) * 0.028;
+    grupPonsel.rotation.z = Math.sin(t / 1700) * 0.012;
+
+    if (perlubidik()) {
+      // Ponsel disembunyikan selama render jendela bidik, kalau tidak ia
+      // menutupi pandangannya sendiri ke piring. Label dan keping juga, kalau
+      // tidak tulisan melayang itu ikut terfoto oleh kameranya.
+      arahkanBidik();
+      ponselLuar.visible = false;
+      for (const s2 of label) s2.visible = false;
+      for (const s2 of keping) s2.visible = false;
+      adegan.background = warnaBg;
+      perender.setRenderTarget(sasaran);
+      perender.render(adegan, kameraBidik);
+      perender.setRenderTarget(null);
+      adegan.background = null;
+      ponselLuar.visible = true;
+      for (const s2 of label) s2.visible = true;
+      for (const s2 of keping) s2.visible = true;
+    }
+
+    perender.render(adegan, kamera);
+  }
+
+  const pengamat = new IntersectionObserver((baris) => {
+    const terlihat = baris.some((b) => b.isIntersecting);
+    kanvas.style.visibility = terlihat ? 'visible' : 'hidden';
+    if (terlihat && !jalan) { jalan = true; jam = performance.now(); requestAnimationFrame(gambar); }
+    if (!terlihat) jalan = false;
   }, { rootMargin: '120px' });
-  pengamat.observe(document.querySelector('.cerita'));
+  pengamat.observe(panjang);
 
-  addEventListener('resize', () => { ukur(); ScrollTrigger.refresh(); });
-  ukur();
-  gambarLayar();
-
-  /* Kalau pengguna menyalakan "kurangi gerak" saat halaman terbuka, semuanya
-     dibongkar dan halaman kembali jadi dokumen diam. */
-  hematGerak.addEventListener?.('change', (e) => {
-    if (!e.matches) return;
-    ScrollTrigger.getAll().forEach((s) => s.kill());
-    tl.kill();
-    jalan = false;
-    cancelAnimationFrame(bingkai);
-    kanvas.remove();
-    delete panjang.dataset.animasi;
-    gsap.set(babak, { clearProps: 'all' });
-    renderer.dispose();
+  addEventListener('resize', () => {
+    pasangKamera();
+    perender.setSize(innerWidth, innerHeight, false);
+    ScrollTrigger.refresh();
   });
+
+  // Piring di bagian bawah halaman dan piring di panggung memakai gambar yang
+  // sama. Kalau pembaca menggantinya di bawah lalu menggulir balik ke atas,
+  // yang di panggung ikut berganti.
+  document.addEventListener('piring:ganti', (e) => {
+    const i = e.detail.indeks;
+    if (!daftar[i]) return;
+    keadaan.indeks = i;
+    bahanPiring.map = ambilTekstur(daftar[i].berkas);
+    bahanPiring.needsUpdate = true;
+    perbaruiUI();
+  });
+
+  if (cukupLebar.matches) ScrollTrigger.refresh();
 }
 
-/* =========================================================
-   Pasang panggung hanya kalau memang layak
-   ========================================================= */
-if (cukupLebar.matches && !hematGerak.matches && adaWebGL()) {
-  // Tunggu GSAP yang dimuat dengan defer. Modul ini jalan sebelum skrip defer
-  // selesai, jadi window.gsap belum tentu ada saat baris ini dibaca.
-  if (document.readyState === 'loading') {
-    addEventListener('DOMContentLoaded', pasangPanggung, { once: true });
-  } else {
-    pasangPanggung();
-  }
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', pasangPanggung);
+} else {
+  pasangPanggung();
 }

@@ -145,9 +145,90 @@ def _susun_piring_depan():
             # memakai titik.
             'total_tampil': f'{bulat_total:,}'.replace(',', '.'),
             'saran': saran,
+            # Kalimatnya disusun sekali di sini. Template dan adegan 3D
+            # sama-sama memakainya, dan kalau masing-masing menyusun sendiri,
+            # suatu saat keduanya akan berbeda bunyi untuk data yang sama.
+            'saran_teks': (
+                'Tukar {} dengan {}, hemat {} g.'.format(
+                    saran['dari'].lower(), saran['ke'].lower(), saran['hemat'])
+                if saran else ''
+            ),
             'sumber': sorted({tabel[n].source for n in p['item']}),
         })
     return hasil
+
+
+def _angka_id(n, desimal=0):
+    """Menulis angka dengan cara Indonesia: titik ribuan, koma desimal."""
+    teks = f'{n:,.{desimal}f}'
+    return teks.replace(',', '\u00A0').replace('.', ',').replace('\u00A0', '.')
+
+
+def _rentang_emisi():
+    """Sebaran emisi dari tabel FoodItem, untuk bagian "Jaraknya sejauh ini".
+
+    Semua angka dibaca dari basis data, tidak satu pun ditulis di template.
+    Yang ditampilkan adalah hal yang memang menarik dari datanya sendiri:
+    jarak antara yang paling rendah dan yang paling tinggi ternyata ribuan
+    kali lipat, dan itu baru terbaca kalau angkanya disandingkan.
+    """
+    from scanner.models import FoodItem
+
+    urut = list(
+        FoodItem.objects
+        .exclude(co2_per_serving_grams__isnull=True)
+        .exclude(co2_per_serving_grams=0)
+        .order_by('co2_per_serving_grams')
+        .values_list('name', 'co2_per_serving_grams', 'category')
+    )
+    if len(urut) < 6:
+        return None
+
+    tertinggi = urut[-1][1]
+
+    def baris(r):
+        nama, g, kategori = r
+        # Lebar batang memakai akar pangkat tiga, bukan skala lurus: dengan
+        # jarak 0,3 sampai 3.150 g, skala lurus membuat semua yang rendah
+        # jadi garis tak terlihat, padahal justru jaraknya yang mau dibaca.
+        #
+        # Angkanya bulat, bukan pecahan, karena LANGUAGE_CODE proyek ini 'id'
+        # dan Django menulis pecahan dengan koma. "--lebar:4,6%" bukan CSS
+        # yang sah, dan browser membuang seluruh aturan itu, jadi batangnya
+        # melebar penuh dan grafiknya berbohong.
+        return {
+            'nama': nama,
+            'kategori': kategori,
+            'gram_tampil': _angka_id(g, 0 if g >= 10 else 1),
+            'lebar': int(round((g / tertinggi) ** (1 / 3) * 100)),
+        }
+
+    return {
+        'bawah': [baris(r) for r in urut[:3]],
+        'atas': [baris(r) for r in reversed(urut[-3:])],
+        'jumlah': FoodItem.objects.count(),
+        'jumlah_lokal': FoodItem.objects.filter(is_indonesian=True).count(),
+        'jumlah_kategori': (
+            FoodItem.objects.exclude(category='').values('category').distinct().count()
+        ),
+        'kelipatan': _angka_id(round(urut[-1][1] / urut[0][1])),
+    }
+
+
+# Modul yang benar-benar ada di aplikasi ini, bukan daftar fitur yang dikarang.
+# Tiap baris menunjuk ke satu app Django di repo yang sama.
+_MODUL = [
+    {'nama': 'Scan', 'app': 'scanner',
+     'isi': 'Foto piringmu, lauknya dikenali satu per satu, emisinya dijumlahkan.'},
+    {'nama': 'Misi dan streak', 'app': 'challenge',
+     'isi': 'Misi harian, streak yang bisa dibekukan kalau sehari terlewat.'},
+    {'nama': 'Lencana', 'app': 'gamification',
+     'isi': 'XP, level, dan lencana yang terbuka sendiri saat syaratnya terpenuhi.'},
+    {'nama': 'Cerita', 'app': 'story',
+     'isi': 'Komik bersambung yang episodenya terbuka mengikuti levelmu.'},
+    {'nama': 'Kampus dan teman', 'app': 'social',
+     'isi': 'Peringkat antar kampus, kantin, dan catatan teman yang kamu ikuti.'},
+]
 
 
 def landing_view(request):
@@ -160,6 +241,8 @@ def landing_view(request):
     return render(request, 'authentication/landing.html', {
         'piring': piring,
         'piring_json': json.dumps(piring, ensure_ascii=False),
+        'rentang': _rentang_emisi(),
+        'modul': _MODUL,
     })
 
 
