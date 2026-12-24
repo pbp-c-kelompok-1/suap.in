@@ -13,6 +13,13 @@
 *,*::before,*::after{box-sizing:border-box}
 
 html{scroll-behavior:smooth}
+
+/* Bilah atasnya mengambang di atas isi halaman, jadi lompatan dari tautan
+   menu mendaratkan judul bagian tepat di belakangnya. Diukur di 360px:
+   judulnya berhenti 6px di bawah tepi bawah bilah, yaitu tertutup.
+   scroll-margin-top memberi tahu browser agar berhenti lebih awal sebanyak
+   tinggi bilah ditambah jarak napas. */
+[id]{scroll-margin-top:calc(var(--tinggi-atas) + clamp(28px,6vw,46px))}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 body{
@@ -269,13 +276,24 @@ main{position:relative;z-index:10}
    keterangannya kembali ke bawah dan panggungnya yang menyesuaikan. */
 @media (min-width:1100px){
   .cerita-panjang[data-animasi="on"] .panggung{justify-content:center}
-  .cerita-panjang[data-animasi="on"] .babak-teks{
+  /* Babak pertama tidak ikut pindah: isinya logo dan taglinenya, dan
+     tempatnya tepat di bawah piring, di tengah. Yang pindah ke kolom kiri
+     hanya keterangan babak berikutnya, saat ponsel sudah masuk dan butuh
+     tinggi penuhnya. */
+  .cerita-panjang[data-animasi="on"] .babak:not(:first-child) .babak-teks{
     width:min(34ch,36vw);
     margin-inline:0 auto;
     margin-left:clamp(10px,3vw,48px);
     text-align:left;
   }
-  .cerita-panjang[data-animasi="on"] .babak-no{justify-content:flex-start}
+  .cerita-panjang[data-animasi="on"] .babak:not(:first-child) .babak-no{
+    justify-content:flex-start;
+  }
+  /* Babak pertama tetap duduk di bawah, bukan di tengah, supaya logonya
+     berada persis di bawah piringnya. */
+  .cerita-panjang[data-animasi="on"] .panggung:has(.babak:first-child){
+    justify-content:flex-end;
+  }
 }
 .babak h2{
   font-family:Fredoka,sans-serif;font-weight:600;
@@ -608,6 +626,12 @@ section>.kotak>p{
    ------------------------------------------------------- */
 @media (max-width:860px){
   .atas-nav{display:none}
+  /* Grid tiga kolomnya ikut dikurangi jadi dua. Kalau tidak, kolom tengah
+     yang ditinggalkan menu tetap memesan tempat, dan penempatan otomatis
+     menaruh tombol aksi di sana, jadi tombolnya duduk di tengah bilah
+     dengan ruang kosong di kanannya. */
+  .atas-isi{grid-template-columns:auto 1fr}
+  .atas-aksi{grid-column:2;justify-self:end}
 }
 
 @media (max-width:760px){
@@ -744,12 +768,17 @@ section>.kotak>p{
   .atas-masuk{font-size:.9rem}
 }
 @media (max-width:400px){
-  /* Lebih sempit lagi, merek cukup tandanya saja dan tombolnya cukup satu
-     kata: tiga benda bertulisan penuh di satu baris selebar 360px membuat
-     bilahnya meluber dan tombolnya mengecil di bawah target sentuh. */
-  .merek-kata{display:none}
+  /* "Daftar gratis" dipendekkan jadi "Daftar". Mereknya tetap bertulisan:
+     batas ini dulu menyembunyikannya karena bilahnya masih memesan kolom
+     untuk menu yang disembunyikan, jadi ruangnya terpakai percuma. Dengan
+     grid dua kolom, di 360px pun tulisan mereknya muat. */
   .sempit-sembunyi{display:none}
   .atas-isi{padding:0 10px;gap:6px}
+  .merek-kata{font-size:1rem}
+}
+@media (max-width:330px){
+  /* Di bawah ini tulisannya memang tidak muat lagi bersama dua tombol. */
+  .merek-kata{display:none}
 }
 
 /* Merek dan tautan masuk tetap setinggi dan selebar target sentuh walau

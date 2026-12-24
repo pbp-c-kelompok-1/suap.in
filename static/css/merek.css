@@ -22,8 +22,11 @@
    Angkanya dari bentuk sendoknya sendiri (11 banding 33,9), bukan tebakan. */
 .kata-sendok{
   display:inline-block;
-  width:.32em;height:.86em;
-  margin:0 .055em;
+  /* Rasio kotaknya disamakan dengan viewBox, 13 banding 33. Kalau
+     berbeda, SVG menyusut agar muat dan mangkuknya ikut mengecil.
+     Sekarang 11,2 banding 32. */
+  width:.30em;height:.86em;
+  margin:0 .05em;
   flex:0 0 auto;
   color:var(--teal-700);
 }

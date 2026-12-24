@@ -274,7 +274,10 @@ async function pasangPanggung() {
   const jalur = document.getElementById('jalurPiring');
   if (!kanvas || !panjang || !panggung || !simpanan || !jalur) return;
   if (!window.gsap || !window.ScrollTrigger) return;
-  if (!cukupLebar.matches || hematGerak.matches || !adaWebGL()) return;
+  // Panggungnya juga jalan di layar sempit. Sebelumnya dimatikan di bawah
+  // 761px, jadi di ponsel yang tampil cuma versi cadangan tanpa animasi:
+  // gambar piring kecil dan daftar teks, tanpa ponsel sama sekali.
+  if (hematGerak.matches || !adaWebGL()) return;
 
   let daftar, dasar;
   try {
@@ -305,9 +308,22 @@ async function pasangPanggung() {
   );
 
   const kamera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+  /* Jarak kamera dihitung dari lebar adegan yang harus muat.
+
+     Rumus lamanya, 6 x max(1, 1,35/rasio), dibuat untuk layar mendatar. Di
+     layar tegak rasionya sekitar 0,46, jadi kameranya mundur sampai z 17,5
+     dan semua isinya mengecil jadi seperempat ukuran yang masuk akal. Itu
+     yang membuat piring dan ponsel nyaris tidak terlihat di ponsel.
+
+     SETENGAH_LEBAR 1,55 satuan adalah setengah lebar adegan terlebarnya:
+     piring pada skala 1,02 berdiameter 2,96 satuan, ditambah sedikit margin.
+     Jaraknya tidak pernah lebih dekat dari 6 supaya di layar lebar
+     perilakunya persis sama seperti sebelumnya. */
+  const SETENGAH_LEBAR = 1.55;
   function pasangKamera() {
     kamera.aspect = innerWidth / innerHeight;
-    kamera.position.z = 6 * Math.max(1, 1.35 / kamera.aspect);
+    const tan = Math.tan((kamera.fov / 2) * Math.PI / 180);
+    kamera.position.z = Math.max(6, SETENGAH_LEBAR / (tan * kamera.aspect));
     kamera.updateProjectionMatrix();
   }
   pasangKamera();
@@ -315,7 +331,7 @@ async function pasangPanggung() {
   const perender = new THREE.WebGLRenderer({
     canvas: kanvas, alpha: true, antialias: true,
   });
-  perender.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  perender.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 761 ? 1.5 : 2));
   perender.setSize(innerWidth, innerHeight, false);
   perender.setClearColor(0x000000, 0);
   if ('outputColorSpace' in perender) perender.outputColorSpace = THREE.SRGBColorSpace;
@@ -330,6 +346,34 @@ async function pasangPanggung() {
 
   const akar = new THREE.Group();
   adegan.add(akar);
+
+  /* Angka adegan untuk layar tegak.
+
+     Di layar lebar keterangan babak duduk di kolom kiri, jadi panggungnya
+     boleh memakai tinggi penuh. Di bawah 1100px keterangannya kembali ke
+     bawah dan panggungnya hanya kebagian ruang di atasnya; di 768x1024 itu
+     684px, sementara ponsel saja sudah 555px dan piringnya 502px lagi.
+
+     Yang dikecilkan bukan cuma ukurannya, tapi juga jarak kedalamannya.
+     Ponsel di z 2,25 dan piring di z -1,9 berjarak 4,15 satuan, dan dengan
+     selisih sejauh itu menggeser panggung ke atas menggeser ponsel jauh
+     lebih banyak daripada piring, karena ponselnya lebih dekat ke kamera.
+     Jadi tidak ada satu pun pergeseran yang membuat keduanya muat sekaligus.
+     Dengan kedalaman yang dirapatkan, keduanya bergerak hampir seiring dan
+     komposisinya bisa ditata seperti tata letak datar. */
+  let ponselLuarSkala;
+  const tegak = innerWidth < 1100;
+  const sempit = innerWidth < 520;
+  /* Tiga susunan, bukan dua. Di ponsel bingkainya paling tegak, jadi
+     kameranya paling jauh dan ruang tegaknya justru paling lega relatif
+     terhadap lebarnya; piring dan ponselnya boleh lebih besar di sana
+     daripada di tablet, yang bingkainya lebih persegi. */
+  const A = sempit
+    ? { pZ: -1.0, pSkala: 0.88, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.84 }
+    : tegak
+    ? { pZ: -1.0, pSkala: 0.80, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.78 }
+    : { pZ: -1.9, pSkala: 1.02, pY: -1.05, hZ: 2.25, hY: 0.29, hSkala: 0.84 };
+  ponselLuarSkala = A.hSkala;
 
   /* ----- piring -----
      Fotonya diambil tegak lurus dari atas, jadi ia selalu menghadap kamera.
@@ -391,8 +435,15 @@ async function pasangPanggung() {
   const T_LAYAR = T_HP - BINGKAI * 2;
 
   const ponselLuar = new THREE.Group();
-  ponselLuar.scale.setScalar(0.84);
+  ponselLuar.scale.setScalar(ponselLuarSkala);
   ponselLuar.visible = false;
+  /* Posisi awalnya disetel di sini, sama persis dengan titik mulai tween-nya
+     di bawah. Tanpa ini ponselnya berdiri di 0,0,0, yaitu tengah layar, dan
+     karena visible dinyalakan sedikit lebih dulu daripada tween-nya mulai,
+     ada jeda saat ponselnya terlihat menggantung di tengah bingkai sebelum
+     melompat ke bawah layar untuk memulai gerakan masuknya. */
+  ponselLuar.position.set(0.1, -2.9, A.hZ + 0.05);
+  ponselLuar.rotation.set(0.1, -0.8, 0.4);
   akar.add(ponselLuar);
   const grupPonsel = new THREE.Group();
   ponselLuar.add(grupPonsel);
@@ -721,10 +772,20 @@ async function pasangPanggung() {
   // Babak 1 ke 2: piring mundur ke kiri-belakang, ponsel naik dari bawah
   // bingkai sambil berputar tegak dan berhenti di depan piring.
   tl.to(grupPiring.rotation, { z: -2.2, duration: 1.1, ease: 'none' }, 1)
-    .to(grupPiring.position, { x: 0, y: -1.05, z: -1.9, duration: 1.1, ease: 'power2.inOut' }, 1)
-    .to(grupPiring.scale, { x: 1.02, y: 1.02, z: 1.02, duration: 1.1, ease: 'power2.inOut' }, 1);
+    .to(grupPiring.position, { x: 0, y: A.pY, z: A.pZ, duration: 1.1, ease: 'power2.inOut' }, 1)
+    .to(grupPiring.scale, { x: A.pSkala, y: A.pSkala, z: A.pSkala, duration: 1.1, ease: 'power2.inOut' }, 1);
 
-  tl.add(() => { ponselLuar.visible = true; }, 1.02);
+  /* Terlihat atau tidaknya ponsel diturunkan dari posisi gulir, bukan dari
+     callback sekali jalan.
+
+     Dengan callback, menggulir balik melewati titik itu tidak mengembalikan
+     keadaannya, jadi ponselnya tetap tergambar di bagian hero dan melintasi
+     taglinenya. onUpdate dipanggil ke dua arah, jadi keadaannya selalu cocok
+     dengan apa yang sedang dilihat. */
+  tl.eventCallback('onUpdate', () => {
+    const terlihat = tl.time() >= 1.05;
+    if (ponselLuar.visible !== terlihat) ponselLuar.visible = terlihat;
+  });
   /* Ponsel berhenti di atas piring, bukan di sebelahnya.
 
      Susunan sebelumnya menaruh piring di kiri dan ponsel di kanan, sejajar,
@@ -738,8 +799,8 @@ async function pasangPanggung() {
      penonton supaya angkanya terbaca. Itu posisi orang memotret makanan di
      meja, dan yang terlihat di layar memang yang sedang dilihat kameranya. */
   tl.fromTo(ponselLuar.position,
-    { x: 0.1, y: -2.9, z: 2.3 },
-    { x: 0.04, y: 0.29, z: 2.25, duration: 1.05, ease: 'power2.out' }, 1.05);
+    { x: 0.1, y: -2.9, z: A.hZ + 0.05 },
+    { x: 0.04, y: A.hY, z: A.hZ, duration: 1.05, ease: 'power2.out' }, 1.05);
   tl.fromTo(ponselLuar.rotation,
     { x: 0.1, y: -0.8, z: 0.4 },
     { x: -0.34, y: 0.03, z: 0, duration: 1.05, ease: 'power2.out' }, 1.05);
@@ -751,13 +812,13 @@ async function pasangPanggung() {
   label.forEach((s, i) => {
     const t = tujuanLabel[i] || tujuanLabel[0];
     tl.fromTo(s.position,
-      { x: 0, y: -1.02, z: -1.6 },
+      { x: 0, y: A.pY + 0.03, z: A.pZ + 0.3 },
       { x: t.x, y: t.y, z: 0.8, duration: 0.6, ease: 'back.out(1.5)' }, 2.95 + i * 0.16)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.95 + i * 0.16);
   });
 
   // Babak 3 ke 4: ponsel maju sedikit sambil hasilnya muncul.
-  tl.to(ponselLuar.position, { x: 0.02, y: 0.22, z: 2.5, duration: 0.9, ease: 'power2.inOut' }, 3.95)
+  tl.to(ponselLuar.position, { x: 0.02, y: A.hY - 0.07, z: A.hZ + 0.25, duration: 0.9, ease: 'power2.inOut' }, 3.95)
     .to(ponselLuar.rotation, { x: -0.16, y: 0, duration: 0.9, ease: 'power2.inOut' }, 3.95);
 
   // Label menepi supaya tidak menumpuk dengan keping XP.
@@ -777,7 +838,7 @@ async function pasangPanggung() {
   keping.forEach((s, i) => {
     const j = jalurKeping[i % jalurKeping.length];
     tl.fromTo(s.position,
-      { x: 0.04, y: 0.2, z: 2.1 },
+      { x: 0.04, y: A.hY - 0.09, z: A.hZ - 0.15 },
       { x: j.x, y: j.y, z: j.z, duration: 0.55, ease: 'power1.out' }, 5.0 + i * 0.05)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.22 }, 5.0 + i * 0.05)
       .to(s.material, { opacity: 0, duration: 0.3 }, 5.46 + i * 0.05);

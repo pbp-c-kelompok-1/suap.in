@@ -278,3 +278,58 @@ class AngkaCssBulatTests(TestCase):
         isi = self.client.get('/').content.decode()
         for nilai in re.findall(r'--l:([^;"]+)', isi):
             self.assertNotIn(',', nilai, f'nilai --l berkoma: {nilai}')
+
+
+class TagSvgTertutupTests(TestCase):
+    """Tag di dalam SVG tidak boleh dipotong di antara "/" dan ">".
+
+    Parser HTML tidak menganggap tag seperti itu tertutup, jadi elemen
+    sesudahnya menjadi anaknya. Anak di dalam <rect> tidak pernah digambar,
+    dan itu membuat mangkuk sendok di wordmark hilang tanpa pesan error apa
+    pun: bentuknya cuma terbaca sebagai garis miring.
+    """
+
+    BERKAS = ('merek/kata.html', 'merek/tanda.html')
+
+    def test_tidak_ada_tag_terpotong(self):
+        for nama in self.BERKAS:
+            isi = (BASIS / 'templates' / nama).read_text()
+            self.assertIsNone(
+                re.search(r'/\s*\n\s*>', isi),
+                f'{nama}: ada "/" yang dipisahkan baris baru dari ">"',
+            )
+
+    def test_mangkuk_sendok_ada_di_halaman(self):
+        isi = self.client.get('/').content.decode()
+        # Jari-jari ini hanya dipakai mangkuk sendok di wordmark, jadi
+        # menghitungnya tidak ikut mencacah motif latar yang juga memakai
+        # <ellipse>. Tiga wordmark: bilah atas, hero, dan kaki halaman.
+        self.assertEqual(isi.count('rx="5.4"'), 3, 'jumlah mangkuk tidak sesuai')
+        # Mangkuknya harus bersaudara dengan gagangnya, bukan anaknya.
+        self.assertIn('rx="1.6" /><ellipse', isi)
+
+
+class AdeganLayarTegakTests(TestCase):
+    """Panggung 3D jalan di semua lebar, dengan angka per bentuk layar."""
+
+    def test_panggung_tidak_dibatasi_lebar_minimum(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        self.assertNotIn('if (!cukupLebar.matches || hematGerak.matches', js)
+
+    def test_ada_tiga_susunan_adegan(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        for kunci in ('pZ:', 'pSkala:', 'pY:', 'hZ:', 'hY:', 'hSkala:'):
+            self.assertEqual(js.count(kunci), 3, f'{kunci} harus ada di tiga susunan')
+
+
+class LompatanTautanTests(TestCase):
+    """Lompatan dari tautan menu harus berhenti di bawah bilah atas."""
+
+    def test_scroll_margin_dipasang(self):
+        css = (BASIS / 'authentication' / 'static' / 'authentication'
+               / 'css' / 'landing.css').read_text()
+        cocok = re.search(r'scroll-margin-top:\s*([^;}]+)', css)
+        self.assertIsNotNone(cocok, 'scroll-margin-top tidak dipasang')
+        self.assertIn('--tinggi-atas', cocok.group(1))
