@@ -775,16 +775,40 @@ async function pasangPanggung() {
     .to(grupPiring.position, { x: 0, y: A.pY, z: A.pZ, duration: 1.1, ease: 'power2.inOut' }, 1)
     .to(grupPiring.scale, { x: A.pSkala, y: A.pSkala, z: A.pSkala, duration: 1.1, ease: 'power2.inOut' }, 1);
 
-  /* Terlihat atau tidaknya ponsel diturunkan dari posisi gulir, bukan dari
-     callback sekali jalan.
+  /* Satu-satunya onUpdate garis waktu ini.
 
-     Dengan callback, menggulir balik melewati titik itu tidak mengembalikan
-     keadaannya, jadi ponselnya tetap tergambar di bagian hero dan melintasi
-     taglinenya. onUpdate dipanggil ke dua arah, jadi keadaannya selalu cocok
-     dengan apa yang sedang dilihat. */
+     tl.eventCallback hanya menyimpan satu callback per peristiwa: memanggilnya
+     lagi dengan 'onUpdate' akan menimpa yang ini, bukan menambahkannya. Jadi
+     apa pun yang perlu diturunkan dari posisi gulir harus ikut di sini.
+
+     1. Terlihat atau tidaknya ponsel. Dengan callback sekali jalan, menggulir
+        balik melewati titik itu tidak mengembalikan keadaannya, jadi ponselnya
+        tetap tergambar di bagian hero dan melintasi taglinenya. onUpdate
+        dipanggil ke dua arah, jadi keadaannya selalu cocok dengan yang dilihat.
+
+     2. Takarir di bawah ambang disembunyikan betulan, bukan dibiarkan memudar
+        sampai nol. Teks di opasitas 0,05 sampai 0,1 di atas foto piring tidak
+        terbaca sebagai teks yang sedang pergi, melainkan sebagai noda; dan
+        karena animasinya discrub, selalu ada posisi gulir yang membekukannya
+        di sana. visibility:hidden juga melepas lapisan kompositnya, sehingga
+        tidak ada sisa gambar yang bisa tertinggal saat gulirannya melambat.
+
+        Ambangnya tinggi dengan sengaja. Dicoba di 0,15 dulu dan masih jelek:
+        apa pun di antara 0,15 dan 0,3 tetap tergambar, dan di atas foto piring
+        pita itu persis yang terbaca sebagai noda. Di 0,7 takarirnya selalu
+        jelas ada atau jelas tidak, tidak pernah di antaranya.
+
+        Yang membuat potongan setinggi itu tidak terasa adalah fade-nya yang
+        cuma 0,05 satuan: dari 1 ke 0,7 lalu putus memakan sekitar 15 piksel
+        guliran, dan gerakan tegaknya menutupi sisanya. */
+  const AMBANG_TAMPAK = 0.7;
   tl.eventCallback('onUpdate', () => {
-    const terlihat = tl.time() >= 1.05;
-    if (ponselLuar.visible !== terlihat) ponselLuar.visible = terlihat;
+    const adaPonsel = tl.time() >= 1.05;
+    if (ponselLuar.visible !== adaPonsel) ponselLuar.visible = adaPonsel;
+    for (const b of babak) {
+      const mau = +getComputedStyle(b).opacity >= AMBANG_TAMPAK ? 'visible' : 'hidden';
+      if (b.style.visibility !== mau) b.style.visibility = mau;
+    }
   });
   /* Ponsel berhenti di atas piring, bukan di sebelahnya.
 
@@ -884,15 +908,28 @@ async function pasangPanggung() {
   // Babak pertama sudah terbaca sejak layar pertama, tidak perlu menunggu
   // digulir: ia bagian dari layar pembuka, bukan babak yang datang kemudian.
   gsap.set(babak[0], { opacity: 1, y: 0 });
+  /* Perpindahannya dibuat pendek, dan ini soal keterbacaan, bukan selera.
+
+     Animasi ini discrub: posisi garis waktunya ditentukan posisi gulir, jadi
+     pengguna bisa berhenti di mana saja dan diam di sana. Di mana pun fade
+     masih berjalan, ada posisi gulir yang membekukan takarir di opasitas
+     rendah. Dengan fade 0,18 satuan, terukur ada posisi yang menahannya di
+     0,05: teksnya tidak hilang dan tidak terbaca, cuma mengambang samar di
+     atas foto piring seperti noda.
+
+     Jalan keluarnya memperpendek fade-nya, bukan mengubah lengkungnya.
+     Pita samar itu sebanding dengan lamanya fade, jadi 0,18 jadi 0,09
+     memangkasnya setengah, dan sisanya terlalu sempit untuk diparkiri.
+
+     Serah-terimanya tetap pas bertemu: takarir i-1 pergi di (i-1)+0,89 selama
+     0,09 dan habis tepat di i-0,02, saat takarir i mulai datang. Kalau
+     salah satu angka diubah, ketiganya harus ikut. */
+  const DATANG = 0.07;
+  const PERGI = 0.05;
   babak.forEach((b, i) => {
-    // Serah-terima pas bertemu, tidak bertindih dan tidak menyisakan jeda.
-    // Takarir i-1 mulai pergi di (i-1)+0,80 selama 0,18 dan habis tepat di
-    // i-0,02, saat takarir i mulai datang. Dengan angka sebelumnya (pergi di
-    // i+0,88 selama 0,22) keduanya terbaca bersamaan selama 0,12 satuan, dan
-    // di layar itu dua judul bertumpuk.
-    if (i > 0) tl.to(b, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, i - 0.02);
-    const keluar = i === babak.length - 1 ? 5.72 : i + 0.80;
-    tl.to(b, { opacity: 0, y: -24, duration: 0.18, ease: 'power2.in' }, keluar);
+    if (i > 0) tl.to(b, { opacity: 1, y: 0, duration: DATANG, ease: 'power2.out' }, i - 0.02);
+    const keluar = i === babak.length - 1 ? 5.85 : (i + 1) - 0.02 - PERGI;
+    tl.to(b, { opacity: 0, y: -24, duration: PERGI, ease: 'power2.in' }, keluar);
   });
 
   const petunjuk = document.getElementById('petunjuk');

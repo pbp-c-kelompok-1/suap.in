@@ -360,3 +360,54 @@ class LetakBabakTests(TestCase):
     def test_babak_awal_ada_di_markup(self):
         isi = self.client.get('/').content.decode()
         self.assertIn('class="babak babak-awal"', isi)
+
+
+class SatuCallbackGarisWaktuTests(TestCase):
+    """Garis waktu hanya boleh punya satu onUpdate.
+
+    tl.eventCallback menyimpan satu callback per peristiwa: memanggilnya lagi
+    dengan 'onUpdate' menimpa yang sebelumnya, bukan menambahkannya. Menambah
+    callback kedua diam-diam mematikan yang pertama, dan di sini yang pertama
+    itu yang mengatur muncul atau tidaknya ponsel.
+    """
+
+    def _js(self):
+        return (BASIS / 'authentication' / 'static' / 'authentication'
+                / 'js' / 'landing.js').read_text()
+
+    def test_hanya_satu_onupdate(self):
+        self.assertEqual(self._js().count("eventCallback('onUpdate'"), 1)
+
+    def test_callback_mengurus_ponsel_dan_takarir(self):
+        js = self._js()
+        blok = js.split("eventCallback('onUpdate'")[1][:600]
+        self.assertIn('ponselLuar.visible', blok)
+        self.assertIn('visibility', blok)
+
+
+class TakarirTidakSamarTests(TestCase):
+    """Takarir tidak boleh tergambar di opasitas samar.
+
+    Animasinya discrub, jadi tiap pita opasitas punya posisi gulir yang
+    membekukannya di sana. Teks di opasitas rendah di atas foto piring terbaca
+    sebagai noda, bukan sebagai teks yang sedang pergi, jadi di bawah ambang
+    takarirnya disembunyikan betulan.
+    """
+
+    def test_ambang_cukup_tinggi(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        cocok = re.search(r'AMBANG_TAMPAK\s*=\s*([\d.]+)', js)
+        self.assertIsNotNone(cocok, 'ambang tidak ada')
+        self.assertGreaterEqual(float(cocok.group(1)), 0.6)
+
+    def test_serah_terima_tetap_pas(self):
+        """Pergi harus habis tepat saat yang berikutnya datang."""
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        self.assertIn('(i + 1) - 0.02 - PERGI', js)
+        datang = float(re.search(r'DATANG\s*=\s*([\d.]+)', js).group(1))
+        pergi = float(re.search(r'PERGI\s*=\s*([\d.]+)', js).group(1))
+        # Fade yang panjang memperlebar pita samar; ini batas atasnya.
+        self.assertLessEqual(pergi, 0.08)
+        self.assertLessEqual(datang, 0.10)
