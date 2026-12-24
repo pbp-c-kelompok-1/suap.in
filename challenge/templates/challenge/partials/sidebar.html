@@ -1,8 +1,13 @@
 {% load static %}
 <aside class="side">
+  {% comment %}
+    Logo yang sama dengan landing page. Sebelumnya di sini huruf i-nya huruf
+    biasa, bukan sendok, jadi logo di dalam aplikasi berbeda dari logo di
+    halaman depan.
+  {% endcomment %}
   <div class="brand" style="gap:11px;">
-    <img src="{% static 'images/logo-suapin-tile.svg' %}" alt="" width="46" height="46" style="width:46px;height:46px;display:block;" />
-    <b style="font-size:1.35rem;">Suap.<span style="color:var(--teal-500)">in</span></b>
+    {% include 'merek/tanda.html' with kelas='merek-tanda-besar' %}
+    {% include 'merek/kata.html' with kelas='merek-kata-sidebar' %}
   </div>
 
   <nav class="nav" aria-label="Navigasi utama">

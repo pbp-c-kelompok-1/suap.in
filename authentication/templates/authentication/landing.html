@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'challenge/css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/merek.css' %}">
   <link rel="stylesheet" href="{% static 'authentication/css/landing.css' %}">
 </head>
 <body>
@@ -94,8 +95,8 @@
   {% endcomment %}
   <div class="atas-isi">
     <a class="merek" href="{% url 'gamification:dashboard' %}" aria-label="Suap.in, ke beranda">
-      {% include 'authentication/_tanda.html' with kelas='merek-tanda' %}
-      {% include 'authentication/_kata.html' with kelas='merek-kata' %}
+      {% include 'merek/tanda.html' with kelas='merek-tanda' %}
+      {% include 'merek/kata.html' with kelas='merek-kata' %}
     </a>
 
     <nav class="atas-nav" aria-label="Bagian halaman">
@@ -141,7 +142,7 @@
 
         <article class="babak babak-awal" data-babak="0">
           <h1 class="sambut">
-            {% include 'authentication/_kata.html' with kelas='sambut-kata' %}
+            {% include 'merek/kata.html' with kelas='sambut-kata' %}
           </h1>
           <p class="sambut-kalimat">Foto makananmu, jaga bumiku.</p>
         </article>
@@ -320,25 +321,47 @@
   </div>
   <ol class="daftar">
     {% comment %}
-      Nomornya dibesarkan jadi elemen gambar, bukan penanda butir kecil. Daftar
-      ini isinya lima pernyataan sejajar tanpa urutan waktu, jadi yang dibutuhkan
-      matanya adalah titik berhenti tiap baris, bukan hiasan tambahan.
+      Tiap butir punya gambar kecilnya sendiri, dan gambarnya menggambarkan
+      pernyataan butir itu, bukan ikon yang ditempel supaya ada gambarnya.
+      Angka yang muncul di gambar adalah angka yang sama dengan yang ditulis
+      di teksnya, jadi gambarnya tidak bisa berbohong tanpa teksnya ikut
+      salah.
     {% endcomment %}
     <li><span class="daftar-no" aria-hidden="true">01</span>
       <b>Dihitung per lauk, bukan per piring.</b>
-      <span>Nasi, ayam, dan sayurnya punya angkanya masing-masing, jadi kamu tahu yang mana yang perlu diganti.</span></li>
+      <span>Nasi, ayam, dan sayurnya punya angkanya masing-masing, jadi kamu tahu yang mana yang perlu diganti.</span>
+      <span class="daftar-gambar" aria-hidden="true">
+        <span class="bl"><i style="--l:28%"></i>Nasi</span>
+        <span class="bl"><i style="--l:96%"></i>Ayam</span>
+        <span class="bl"><i style="--l:16%"></i>Sayur</span>
+      </span></li>
     <li><span class="daftar-no" aria-hidden="true">02</span>
       <b>Angkanya bisa ditelusuri.</b>
-      <span>Tiap baris menyebut sumbernya, FAO atau Our World in Data. Tidak ada angka yang muncul entah dari mana.</span></li>
+      <span>Tiap baris menyebut sumbernya, FAO atau Our World in Data. Tidak ada angka yang muncul entah dari mana.</span>
+      <span class="daftar-gambar" aria-hidden="true">
+        <span class="cip">FAO</span><span class="cip">Our World in Data</span>
+      </span></li>
     <li><span class="daftar-no" aria-hidden="true">03</span>
       <b>Sarannya satu, dan bisa dipakai besok.</b>
-      <span>Bukan daftar panjang yang berakhir tidak dikerjakan.</span></li>
+      <span>Bukan daftar panjang yang berakhir tidak dikerjakan.</span>
+      <span class="daftar-gambar tukar" aria-hidden="true">
+        <span class="cip">Opor ayam</span>
+        <svg viewBox="0 0 24 12" class="panah"><path d="M1 6h20m-5-4 5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="cip hijau">Tempe goreng</span>
+      </span></li>
     <li><span class="daftar-no" aria-hidden="true">04</span>
       <b>Makanan Indonesia didahulukan.</b>
-      <span>{{ rentang.jumlah_lokal }} dari {{ rentang.jumlah }} lauk di basis datanya masakan sini, bukan terjemahan menu luar.</span></li>
+      <span>{{ rentang.jumlah_lokal }} dari {{ rentang.jumlah }} lauk di basis datanya masakan sini, bukan terjemahan menu luar.</span>
+      <span class="daftar-gambar" aria-hidden="true">
+        <span class="pecahan"><b>{{ rentang.jumlah_lokal }}</b><em>/{{ rentang.jumlah }}</em></span>
+        <span class="bl lebar"><i style="--l:{{ rentang.persen_lokal }}%"></i></span>
+      </span></li>
     <li><span class="daftar-no" aria-hidden="true">05</span>
       <b>Streak boleh dibekukan.</b>
-      <span>Sehari terlewat tidak menghapus usaha berminggu-minggu.</span></li>
+      <span>Sehari terlewat tidak menghapus usaha berminggu-minggu.</span>
+      <span class="daftar-gambar titik" aria-hidden="true">
+        <i></i><i></i><i class="beku"></i><i></i><i></i><i></i><i class="kosong"></i>
+      </span></li>
   </ol>
 </section>
 
@@ -359,8 +382,8 @@
   <div class="bawah-isi">
     <div class="bawah-merek">
       <a class="bawah-logo" href="#atas" aria-label="Suap.in, ke atas halaman">
-        {% include 'authentication/_tanda.html' with kelas='bawah-tanda' %}
-        {% include 'authentication/_kata.html' with kelas='bawah-kata' %}
+        {% include 'merek/tanda.html' with kelas='bawah-tanda' %}
+        {% include 'merek/kata.html' with kelas='bawah-kata' %}
       </a>
       <p>Suap.in mencatat emisi karbon dari makanan yang kamu foto.</p>
     </div>

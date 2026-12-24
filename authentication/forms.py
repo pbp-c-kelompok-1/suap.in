@@ -13,13 +13,17 @@ class RegisterForm(UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Label dan placeholder ditulis di sini. Tanpa label eksplisit Django
+        # menurunkannya dari nama field, jadi form berbahasa Indonesia ini
+        # menampilkan "Password1" dan "Password2".
         specs = {
-            'username': ('Username', 'username'),
-            'email': ('Email', 'email'),
-            'password1': ('Password', 'new-password'),
-            'password2': ('Confirm password', 'new-password'),
+            'username': ('Username', 'Pilih username', 'username'),
+            'email': ('Email', 'nama@email.com', 'email'),
+            'password1': ('Kata sandi', 'Minimal 8 karakter', 'new-password'),
+            'password2': ('Ulangi kata sandi', 'Ketik ulang kata sandinya', 'new-password'),
         }
-        for name, (placeholder, autocomplete) in specs.items():
+        for name, (label, placeholder, autocomplete) in specs.items():
+            self.fields[name].label = label
             self.fields[name].widget.attrs.update({
                 'placeholder': placeholder,
                 'autocomplete': autocomplete,
@@ -34,25 +38,33 @@ class RegisterForm(UserCreationForm):
 
 
 class LoginForm(forms.Form):
+    # Namanya tetap identifier karena field ini memang menerima username
+    # maupun email, dan view-nya mencari keduanya. Yang dilihat pengguna
+    # adalah labelnya, dan "Identifier" bukan kata yang dipakai orang.
+    # Placeholder-nya menyebut email supaya yang hanya ingat emailnya tidak
+    # mengira harus punya username.
     identifier = forms.CharField(
+        label='Username',
         widget=forms.TextInput(attrs={
-            'placeholder': 'Enter your email or username',
+            'placeholder': 'Username atau email kamu',
             'autocomplete': 'username',
         })
     )
     password = forms.CharField(
+        label='Kata sandi',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Enter your password',
+            'placeholder': 'Kata sandimu',
             'autocomplete': 'current-password',
         })
     )
-    remember = forms.BooleanField(required=False)
+    remember = forms.BooleanField(label='Ingat saya', required=False)
 
 
 class ForgotPasswordForm(forms.Form):
     email = forms.EmailField(
+        label='Email',
         widget=forms.EmailInput(attrs={
-            'placeholder': 'Enter your email',
+            'placeholder': 'Email yang kamu pakai mendaftar',
             'autocomplete': 'email',
         })
     )
@@ -60,6 +72,7 @@ class ForgotPasswordForm(forms.Form):
 
 class OtpForm(forms.Form):
     code = forms.CharField(
+        label='Kode enam digit',
         min_length=6,
         max_length=6,
         widget=forms.TextInput(attrs={
@@ -80,14 +93,16 @@ class OtpForm(forms.Form):
 
 class NewPasswordForm(forms.Form):
     password1 = forms.CharField(
+        label='Kata sandi baru',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'New password',
+            'placeholder': 'Minimal 8 karakter',
             'autocomplete': 'new-password',
         })
     )
     password2 = forms.CharField(
+        label='Ulangi kata sandi baru',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Confirm new password',
+            'placeholder': 'Ketik ulang kata sandinya',
             'autocomplete': 'new-password',
         })
     )

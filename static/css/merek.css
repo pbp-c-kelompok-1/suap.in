@@ -1,0 +1,37 @@
+/* Logo Suap.in: satu aturan untuk seluruh aplikasi.
+
+   Berkas ini dipakai landing page maupun kerangka dasbor. Sebelumnya tiap
+   tempat menggambar logonya sendiri-sendiri: bilah atas landing memakai huruf
+   i biasa, hero memakai SVG dengan koordinat yang dipatok, sidebar dasbor
+   memakai huruf i biasa lagi dengan warna berbeda. Empat gambar yang
+   kebetulan mirip, bukan satu logo.
+
+   Pasangannya di templates/merek/kata.html dan templates/merek/tanda.html. */
+
+/* Wordmark bersama: bilah atas, hero, dan kaki halaman memakai satu aturan
+   ini dan hanya berbeda font-size. Sendoknya diukur dalam em, jadi ia ikut
+   membesar bersama hurufnya tanpa ukuran khusus per tempat pakai. */
+.kata{
+  font-family:Fredoka,sans-serif;font-weight:600;
+  color:currentColor;
+  white-space:nowrap;
+  display:inline-flex;align-items:baseline;
+}
+.kata-suku{letter-spacing:-.005em}
+/* Kotak sendok selebar huruf i dan setinggi tiang i, menumpu di garis alas.
+   Angkanya dari bentuk sendoknya sendiri (11 banding 33,9), bukan tebakan. */
+.kata-sendok{
+  display:inline-block;
+  width:.32em;height:.86em;
+  margin:0 .055em;
+  flex:0 0 auto;
+  color:var(--teal-700);
+}
+.kata-sendok svg{display:block;width:100%;height:100%;overflow:visible}
+
+.tanda{display:block;flex:0 0 auto}
+
+/* Ukuran per tempat pakai. Hanya font-size dan ukuran tanda yang berbeda;
+   bentuknya satu. */
+.merek-tanda-besar{width:46px;height:46px;color:var(--teal-700,#086866)}
+.merek-kata-sidebar{font-size:1.35rem;color:var(--text)}

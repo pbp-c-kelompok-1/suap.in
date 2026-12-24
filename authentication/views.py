@@ -203,11 +203,18 @@ def _rentang_emisi():
             'lebar': int(round((g / tertinggi) ** (1 / 3) * 100)),
         }
 
+    jumlah = FoodItem.objects.count()
+    jumlah_lokal = FoodItem.objects.filter(is_indonesian=True).count()
+
     return {
         'bawah': [baris(r) for r in urut[:3]],
         'atas': [baris(r) for r in reversed(urut[-3:])],
-        'jumlah': FoodItem.objects.count(),
-        'jumlah_lokal': FoodItem.objects.filter(is_indonesian=True).count(),
+        'jumlah': jumlah,
+        'jumlah_lokal': jumlah_lokal,
+        # Bilangan bulat, bukan pecahan: nilainya masuk ke custom property CSS,
+        # dan dengan LANGUAGE_CODE 'id' Django menulis pecahan memakai koma,
+        # yang membuat deklarasi CSS-nya tidak sah dan dibuang browser.
+        'persen_lokal': round(jumlah_lokal * 100 / jumlah) if jumlah else 0,
         'jumlah_kategori': (
             FoodItem.objects.exclude(category='').values('category').distinct().count()
         ),

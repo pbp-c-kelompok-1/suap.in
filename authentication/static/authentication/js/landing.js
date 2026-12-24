@@ -171,6 +171,48 @@ const cukupLebar = matchMedia('(min-width: 761px)');
      gulir berikutnya akan menarik indeksnya kembali ke yang sesuai posisi
      gulir; itu disengaja, karena posisi gulir adalah keadaan yang terlihat di
      bilah gulir dan tidak boleh berbohong. */
+  /* ----- putaran piring -----
+
+     Sebelumnya putarannya animasi CSS yang durasinya diubah-ubah mengikuti
+     laju gulir. Itu sumber glitch-nya: mengganti animation-duration di
+     tengah jalan membuat browser menghitung ulang posisi animasi terhadap
+     durasi yang baru, jadi gambarnya melompat mundur atau maju tiap kali
+     angkanya berubah, dan saat gulir angkanya berubah tiap frame.
+
+     Sekarang satu sudut disimpan di JavaScript dan digambar sendiri tiap
+     frame. Selama posisi gulir berubah, sudutnya bertambah sebanyak
+     pergeseran gulir itu, jadi menggulir balik memutar piringnya balik
+     juga. Begitu gulirnya diam, putaran pelan melanjutkan dari sudut yang
+     sedang berlaku, jadi tidak ada lompatan di titik peralihan.
+
+     Pergeseran dibaca dari scrollY tiap frame, bukan dari onUpdate milik
+     ScrollTrigger, karena yang perlu diketahui hanyalah apakah halaman
+     sedang bergerak, dan scrollY sudah menjawab itu tanpa bergantung pada
+     kapan GSAP memilih memanggil balik. */
+  let sudut = 0;
+  let gulirLalu = scrollY;
+  let waktuLalu = performance.now();
+
+  function putarPiring(t) {
+    const gambar = seret.querySelector('.piring-kartu.aktif img');
+    if (gambar) {
+      const geser = scrollY - gulirLalu;
+      gulirLalu = scrollY;
+      if (Math.abs(geser) > 0.5) {
+        // 0,25 derajat per piksel: satu layar penuh memutar piring sekitar
+        // 215 derajat, cukup terasa tanpa jadi kabur. Tandanya ikut arah
+        // gulir, jadi menggulir balik memutar piringnya balik.
+        sudut += geser * 0.25;
+      } else {
+        sudut += (t - waktuLalu) * 0.0106;  // 10,6 derajat per detik
+      }
+      gambar.style.transform = 'rotate(' + (sudut % 360).toFixed(2) + 'deg)';
+    }
+    waktuLalu = t;
+    requestAnimationFrame(putarPiring);
+  }
+  if (!hematGerak.matches) requestAnimationFrame(putarPiring);
+
   const bagian = document.getElementById('coba');
   const cukupLebar = matchMedia('(min-width: 761px)');
   if (bagian && window.gsap && window.ScrollTrigger && !hematGerak.matches && cukupLebar.matches) {
@@ -192,12 +234,6 @@ const cukupLebar = matchMedia('(min-width: 761px)');
         const ke = Math.min(n - 1, Math.max(0, Math.floor(diri.progress * n)));
         if (ke !== kini) pindah(ke, ke > kini ? 1 : -1);
 
-        // Putaran piring mengikuti laju gulir. Diam di 34 detik per putaran,
-        // dan paling cepat 2,6 detik saat gulirnya kencang. Nilainya diredam
-        // supaya tidak berkedut mengikuti tiap kejadian gulir.
-        const laju = Math.min(2600, Math.abs(diri.getVelocity()));
-        const tempo = 34 - (34 - 2.6) * (laju / 2600);
-        seret.style.setProperty('--tempo-putar', tempo.toFixed(2) + 's');
       },
     });
   }
@@ -524,13 +560,13 @@ async function pasangPanggung() {
       }
 
       ui.fillStyle = 'rgba(8,22,19,0.72)';
-      sudutBulat(ui, W / 2 - 160, H - 150, 320, 62, 31);
+      sudutBulat(ui, W / 2 - 160, H - 196, 320, 62, 31);
       ui.fill();
       ui.fillStyle = '#EAFBF7';
       ui.font = '500 27px Poppins, sans-serif';
       ui.textAlign = 'center';
       ui.fillText(keadaan.tahap === 'pindai' ? 'Membaca piring...' : 'Arahkan ke piring',
-        W / 2, H - 110);
+        W / 2, H - 156);
       return;
     }
 
@@ -540,19 +576,28 @@ async function pasangPanggung() {
     sudutBulat(ui, 0, 0, W, H, 54);
     ui.fill();
 
+    /* Isi layar mulai di bawah poni.
+
+       Poni digambar di y = T_HP*0,395 setinggi L_HP*0,1; terhadap kanvas
+       layar setinggi 940 itu menempati 65px sampai 112px dari atas. Baris
+       pertama dulu digambar di garis dasar 92px, jadi tulisannya tertutup
+       poni. ATAS_AMAN memberi jarak sekaligus mencatat angkanya, supaya
+       perubahan ukuran ponsel nanti tidak diam-diam menabrak lagi. */
+    const ATAS_AMAN = 150;
+
     ui.textAlign = 'left';
     ui.fillStyle = '#6B7F7A';
     ui.font = '500 23px Poppins, sans-serif';
-    ui.fillText('Hasil scan', 44, 92);
+    ui.fillText('Hasil scan', 44, ATAS_AMAN + 18);
 
     ui.fillStyle = '#0A857C';
     ui.font = '700 86px Fredoka, Poppins, sans-serif';
-    ui.fillText(Math.round(keadaan.angka).toLocaleString('id-ID'), 44, 186);
+    ui.fillText(Math.round(keadaan.angka).toLocaleString('id-ID'), 44, ATAS_AMAN + 112);
     ui.fillStyle = '#6B7F7A';
     ui.font = '500 27px Poppins, sans-serif';
-    ui.fillText('g CO2', 44, 228);
+    ui.fillText('g CO2', 44, ATAS_AMAN + 154);
 
-    let y = 290;
+    let y = ATAS_AMAN + 216;
     ui.font = '500 27px Poppins, sans-serif';
     for (const it of d.item) {
       ui.fillStyle = '#132522';
@@ -657,9 +702,9 @@ async function pasangPanggung() {
      sisanya untuk mengosongkan panggung sebelum bagian berikutnya naik. */
   const TOTAL = 6.3;
 
-  akar.position.y = -0.04;
+  akar.position.y = 0.3;
   grupPiring.position.set(0, 0, 0);
-  grupPiring.scale.setScalar(0.98);
+  grupPiring.scale.setScalar(0.86);
 
   const tl = gsap.timeline({
     scrollTrigger: {
@@ -670,38 +715,50 @@ async function pasangPanggung() {
 
   // Babak 0 ke 1: piring berputar di tempat dan sedikit membesar.
   tl.to(grupPiring.rotation, { z: -0.9, duration: 1, ease: 'none' }, 0)
-    .to(grupPiring.scale, { x: 1.1, y: 1.1, z: 1.1, duration: 1, ease: 'power1.inOut' }, 0)
-    .to(akar.position, { y: 0.12, duration: 1, ease: 'power1.inOut' }, 0);
+    .to(grupPiring.scale, { x: 0.98, y: 0.98, z: 0.98, duration: 1, ease: 'power1.inOut' }, 0)
+    .to(akar.position, { y: 0.02, duration: 1, ease: 'power1.inOut' }, 0);
 
   // Babak 1 ke 2: piring mundur ke kiri-belakang, ponsel naik dari bawah
   // bingkai sambil berputar tegak dan berhenti di depan piring.
   tl.to(grupPiring.rotation, { z: -2.2, duration: 1.1, ease: 'none' }, 1)
-    .to(grupPiring.position, { x: -1.2, y: 0.18, z: -2.35, duration: 1.1, ease: 'power2.inOut' }, 1)
-    .to(grupPiring.scale, { x: 0.86, y: 0.86, z: 0.86, duration: 1.1, ease: 'power2.inOut' }, 1);
+    .to(grupPiring.position, { x: 0, y: -1.05, z: -1.9, duration: 1.1, ease: 'power2.inOut' }, 1)
+    .to(grupPiring.scale, { x: 1.02, y: 1.02, z: 1.02, duration: 1.1, ease: 'power2.inOut' }, 1);
 
   tl.add(() => { ponselLuar.visible = true; }, 1.02);
+  /* Ponsel berhenti di atas piring, bukan di sebelahnya.
+
+     Susunan sebelumnya menaruh piring di kiri dan ponsel di kanan, sejajar,
+     dan di layar ponsel itu muncul piringnya. Yang terbaca: dua benda
+     berdampingan, dan entah kenapa salah satunya menampilkan yang lain.
+     Tidak ada yang terbaca sebagai memindai.
+
+     Sekarang piringnya di bawah tengah dan ponselnya melayang di depan-atas
+     piring, badannya didongakkan 0,34 radian sehingga punggungnya, tempat
+     modul kameranya, menghadap turun ke piring. Layarnya tetap menghadap
+     penonton supaya angkanya terbaca. Itu posisi orang memotret makanan di
+     meja, dan yang terlihat di layar memang yang sedang dilihat kameranya. */
   tl.fromTo(ponselLuar.position,
-    { x: 1.4, y: -3.3, z: 1.1 },
-    { x: 1.05, y: -0.12, z: 1.62, duration: 1.05, ease: 'power2.out' }, 1.05);
+    { x: 0.1, y: -2.9, z: 2.3 },
+    { x: 0.04, y: 0.29, z: 2.25, duration: 1.05, ease: 'power2.out' }, 1.05);
   tl.fromTo(ponselLuar.rotation,
-    { x: 0.5, y: -0.95, z: 0.42 },
-    { x: 0.05, y: -0.34, z: 0.02, duration: 1.05, ease: 'power2.out' }, 1.05);
+    { x: 0.1, y: -0.8, z: 0.4 },
+    { x: -0.34, y: 0.03, z: 0, duration: 1.05, ease: 'power2.out' }, 1.05);
 
   // Babak 2 ke 3: tiap lauk terbang keluar dari piring.
   const tujuanLabel = [
-    { x: -2.62, y: 0.42 }, { x: -2.72, y: -0.62 }, { x: -2.48, y: -1.62 },
+    { x: 2.46, y: -0.18 }, { x: 2.46, y: -1.08 }, { x: 2.46, y: -1.98 },
   ];
   label.forEach((s, i) => {
     const t = tujuanLabel[i] || tujuanLabel[0];
     tl.fromTo(s.position,
-      { x: -1.45, y: 0.18, z: -2.0 },
+      { x: 0, y: -1.02, z: -1.6 },
       { x: t.x, y: t.y, z: 0.8, duration: 0.6, ease: 'back.out(1.5)' }, 2.95 + i * 0.16)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.95 + i * 0.16);
   });
 
   // Babak 3 ke 4: ponsel maju sedikit sambil hasilnya muncul.
-  tl.to(ponselLuar.position, { x: 1.02, z: 2.0, duration: 0.9, ease: 'power2.inOut' }, 3.95)
-    .to(ponselLuar.rotation, { y: -0.12, duration: 0.9, ease: 'power2.inOut' }, 3.95);
+  tl.to(ponselLuar.position, { x: 0.02, y: 0.22, z: 2.5, duration: 0.9, ease: 'power2.inOut' }, 3.95)
+    .to(ponselLuar.rotation, { x: -0.16, y: 0, duration: 0.9, ease: 'power2.inOut' }, 3.95);
 
   // Label menepi supaya tidak menumpuk dengan keping XP.
   label.forEach((s, i) => {
@@ -713,14 +770,14 @@ async function pasangPanggung() {
   // (jarak kamera - z) * tan(21 derajat), dikurangi tinggi akar dan setengah
   // tinggi kepingnya sendiri.
   const jalurKeping = [
-    { x: -1.78, y: 0.34, z: 2.4 }, { x: 1.9, y: 0.46, z: 2.1 },
-    { x: -1.62, y: -0.86, z: 2.6 }, { x: 1.86, y: -0.7, z: 1.9 },
-    { x: -1.05, y: 0.92, z: 2.8 }, { x: 0.15, y: 1.02, z: 2.2 },
+    { x: -1.95, y: -0.1, z: 2.4 }, { x: 1.98, y: 0.02, z: 2.1 },
+    { x: -1.7, y: -1.12, z: 2.6 }, { x: 1.78, y: -1.0, z: 1.9 },
+    { x: -1.2, y: 0.84, z: 2.8 }, { x: 1.28, y: 0.92, z: 2.2 },
   ];
   keping.forEach((s, i) => {
     const j = jalurKeping[i % jalurKeping.length];
     tl.fromTo(s.position,
-      { x: 1.02, y: -0.05, z: 1.6 },
+      { x: 0.04, y: 0.2, z: 2.1 },
       { x: j.x, y: j.y, z: j.z, duration: 0.55, ease: 'power1.out' }, 5.0 + i * 0.05)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.22 }, 5.0 + i * 0.05)
       .to(s.material, { opacity: 0, duration: 0.3 }, 5.46 + i * 0.05);
@@ -744,11 +801,11 @@ async function pasangPanggung() {
      rasio 1,49, jadi setengah diagonalnya 0,96. Jari-jari piring 1,45 kali
      skala, maka skala 0,67 sudah cukup menutup. Dipakai 3,2 supaya tetap
      menutup di layar yang jauh lebih lebar sekalipun. */
-  tl.to(ponselLuar.position, { x: 4.6, y: -1.6, z: 0.4, duration: 0.5, ease: 'power2.in' }, 5.62)
+  tl.to(ponselLuar.position, { x: 1.6, y: 4.2, z: 1.0, duration: 0.5, ease: 'power2.in' }, 5.62)
     .to(ponselLuar.rotation, { y: -1.1, z: -0.34, duration: 0.5, ease: 'power2.in' }, 5.62)
     .to(ponselLuar.scale, { x: 0.52, y: 0.52, z: 0.52, duration: 0.5, ease: 'power2.in' }, 5.62);
 
-  tl.to(grupPiring.position, { x: 0, y: 0, z: 4.6, duration: 0.5, ease: 'power2.in' }, 5.68)
+  tl.to(grupPiring.position, { x: 0, y: -0.1, z: 4.6, duration: 0.5, ease: 'power2.in' }, 5.68)
     .to(grupPiring.scale, { x: 2.2, y: 2.2, z: 2.2, duration: 0.5, ease: 'power2.in' }, 5.68)
     // Bayangannya dipadamkan: pada jarak sedekat itu ia jadi bidang gelap
     // selebar layar di belakang piringnya.

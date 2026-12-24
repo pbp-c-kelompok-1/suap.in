@@ -1,6 +1,13 @@
+import re
+from pathlib import Path
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+
+# Akar repo, dihitung dari berkas ini, supaya tes yang membaca template dan
+# CSS tidak bergantung pada direktori kerja saat dijalankan.
+BASIS = Path(__file__).resolve().parent.parent
 
 
 class LandingPageTests(TestCase):
@@ -184,3 +191,90 @@ class IkonModulTests(TestCase):
         self.assertEqual(isi.count('class="ikon"'), len(_MODUL))
         for m in _MODUL:
             self.assertIn('>%s/</code>' % m['app'], isi)
+
+
+class HalamanAuthSendiriTests(TestCase):
+    """Masuk dan daftar punya kerangkanya sendiri, bukan cangkang dasbor.
+
+    Keluhannya: menekan "Masuk" terasa seperti masuk ke dasbor. Penyebabnya
+    halaman-halaman ini memakai base.html apa adanya, jadi ikut membawa
+    sidebar berisi menu yang belum boleh dibuka orang yang belum masuk.
+    """
+
+    def test_login_tidak_memuat_sidebar(self):
+        isi = self.client.get('/auth/login/').content.decode()
+        self.assertNotIn('data-nav="misi"', isi)
+        self.assertNotIn('Navigasi utama', isi)
+
+    def test_register_tidak_memuat_sidebar(self):
+        isi = self.client.get('/auth/register/').content.decode()
+        self.assertNotIn('data-nav="misi"', isi)
+        self.assertNotIn('Navigasi utama', isi)
+
+    def test_semua_halaman_auth_memakai_kerangka_auth(self):
+        for nama in ('login', 'register', 'forgot_password'):
+            berkas = BASIS / 'authentication' / 'templates' / 'authentication' / f'{nama}.html'
+            self.assertIn(
+                "{% extends 'base_auth.html' %}",
+                berkas.read_text(),
+                f'{nama}.html harus memakai kerangka auth',
+            )
+
+    def test_label_bukan_identifier(self):
+        isi = self.client.get('/auth/login/').content.decode()
+        self.assertNotIn('Identifier', isi)
+        self.assertIn('Username', isi)
+
+
+class LogoSeluruhAplikasiTests(TestCase):
+    """Satu logo, dipakai halaman depan maupun di dalam aplikasi."""
+
+    def test_sidebar_memakai_partial_yang_sama(self):
+        berkas = (BASIS / 'challenge' / 'templates' / 'challenge'
+                  / 'partials' / 'sidebar.html').read_text()
+        self.assertIn("merek/kata.html", berkas)
+        self.assertIn("merek/tanda.html", berkas)
+
+    def test_sidebar_tidak_lagi_menulis_huruf_i_biasa(self):
+        berkas = (BASIS / 'challenge' / 'templates' / 'challenge'
+                  / 'partials' / 'sidebar.html').read_text()
+        self.assertNotIn('Suap.<span', berkas)
+
+    def test_css_merek_dipasang_di_kerangka_dasar(self):
+        self.assertIn("css/merek.css", (BASIS / 'templates' / 'base.html').read_text())
+
+
+class VariabelCssTerdefinisiTests(TestCase):
+    """Tiap var() yang dipakai landing.css harus punya nilai.
+
+    var() tanpa nilai dan tanpa cadangan membuat seluruh deklarasinya tidak
+    sah, dan browser membuangnya tanpa bersuara. Begitulah bilah atas
+    tergambar bersudut siku padahal border-radius-nya tertulis.
+    """
+
+    def test_setiap_var_tanpa_cadangan_punya_definisi(self):
+        css = (BASIS / 'authentication' / 'static' / 'authentication'
+               / 'css' / 'landing.css').read_text()
+        token = (BASIS / 'challenge' / 'static' / 'challenge'
+                 / 'css' / 'tokens.css').read_text()
+        # Sebagian variabel diisi per elemen lewat atribut style di template,
+        # bukan di berkas CSS, jadi templatenya ikut dibaca.
+        html = (BASIS / 'authentication' / 'templates' / 'authentication'
+                / 'landing.html').read_text()
+        didefinisikan = set(re.findall(r'(--[\w-]+)\s*:', css + token + html))
+        dipakai = set(re.findall(r'var\((--[\w-]+)\s*\)', css))
+        kurang = sorted(dipakai - didefinisikan)
+        self.assertEqual(kurang, [], f'var() tanpa nilai dan tanpa cadangan: {kurang}')
+
+
+class AngkaCssBulatTests(TestCase):
+    """Nilai yang masuk ke custom property CSS harus bilangan bulat.
+
+    Dengan LANGUAGE_CODE 'id' Django menulis pecahan memakai koma, dan
+    "--l:92,7%" bukan CSS yang sah.
+    """
+
+    def test_persen_lokal_tidak_berkoma(self):
+        isi = self.client.get('/').content.decode()
+        for nilai in re.findall(r'--l:([^;"]+)', isi):
+            self.assertNotIn(',', nilai, f'nilai --l berkoma: {nilai}')

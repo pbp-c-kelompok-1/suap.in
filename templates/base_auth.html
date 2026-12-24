@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% comment %}
+  Kerangka untuk halaman masuk, daftar, dan pemulihan kata sandi.
+
+  Halaman-halaman ini sebelumnya memakai base.html apa adanya, jadi ikut
+  membawa seluruh cangkang dasbor: sidebar dengan menu Misi, Laporan, Lencana,
+  dan seterusnya. Orang yang belum masuk melihat navigasi ke halaman yang
+  belum boleh ia buka, dan tombol "Masuk" dari halaman depan terasa seperti
+  mengantarnya ke dasbor, bukan ke formulir masuk.
+
+  Yang diganti cuma blok body-nya. Head, token warna, font, dan tema gelap
+  tetap diwarisi dari base.html, jadi kedua tampilan tidak bisa menyimpang
+  sendiri-sendiri.
+{% endcomment %}
+
+{% block extra_css %}
+    .auth-laman{
+      min-height:100dvh;
+      display:grid;
+      grid-template-rows:auto 1fr auto;
+      padding:clamp(18px,4vw,34px);
+      gap:clamp(20px,4vh,40px);
+    }
+    .auth-atas{display:flex;justify-content:center}
+    .auth-merek{
+      display:inline-flex;align-items:center;gap:10px;
+      text-decoration:none;color:var(--text);min-height:44px;
+    }
+    .auth-tanda{width:38px;height:38px;color:var(--teal-700,#086866)}
+    .auth-kata{font-size:1.5rem}
+    .auth-tengah{
+      display:flex;align-items:center;justify-content:center;
+      width:100%;
+    }
+    .auth-kotak{width:min(440px,100%)}
+    .auth-kotak .topbar{justify-content:center;text-align:center}
+    .auth-kaki{
+      text-align:center;font-size:.86rem;color:var(--text-2);
+      margin:0;line-height:1.6;
+    }
+    .auth-kaki a{color:var(--teal-700,#086866);font-weight:700}
+{% endblock %}
+
+{% block body %}
+<div class="auth-laman">
+  <header class="auth-atas">
+    <a class="auth-merek" href="{% url 'gamification:dashboard' %}" aria-label="Suap.in, ke halaman depan">
+      {% include 'merek/tanda.html' with kelas='auth-tanda' %}
+      {% include 'merek/kata.html' with kelas='auth-kata' %}
+    </a>
+  </header>
+
+  <main class="auth-tengah" id="isi-utama">
+    <div class="auth-kotak">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <p class="auth-kaki">
+    Proyek Pemrograman Berbasis Platform, Fakultas Ilmu Komputer Universitas Indonesia.
+    <br><a href="{% url 'gamification:dashboard' %}">Kembali ke halaman depan</a>
+  </p>
+</div>
+{% endblock %}
