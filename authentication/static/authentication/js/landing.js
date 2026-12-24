@@ -13,8 +13,6 @@
    keempat piring dan angkanya tampil sebagai daftar.
    ========================================================= */
 
-import * as THREE from 'three';
-
 const hematGerak = window.matchMedia('(prefers-reduced-motion: reduce)');
 const cukupLebar = window.matchMedia('(min-width: 760px)');
 
@@ -111,7 +109,7 @@ function adaWebGL() {
   }
 }
 
-function pasangPanggung() {
+async function pasangPanggung() {
   const kanvas = document.getElementById('pentas');
   const panjang = document.getElementById('ceritaPanjang');
   const petunjuk = document.getElementById('petunjuk');
@@ -128,6 +126,16 @@ function pasangPanggung() {
     return;
   }
   const dasar = JSON.parse(jalurEl.textContent).dasar;
+
+  panjang.dataset.animasi = 'on';
+
+  let THREE;
+  try {
+    THREE = await import('three');
+  } catch (e) {
+    delete panjang.dataset.animasi;
+    return;
+  }
 
   const babak = gsap.utils.toArray('.babak-teks > .babak');
   gsap.registerPlugin(ScrollTrigger);
@@ -178,6 +186,7 @@ function pasangPanggung() {
 
   const tekstur = new THREE.TextureLoader().load(dasar + piring.berkas + '.webp', () => {
     kanvas.dataset.siap = 'ya';
+    panjang.dataset.siap = 'ya';
   });
   tekstur.colorSpace = THREE.SRGBColorSpace;
   tekstur.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -456,8 +465,6 @@ function pasangPanggung() {
      pemicu terpisah diukur dari posisi elemen terhadap layar, dan pada bagian
      setinggi tujuh layar keenamnya menyala berbarengan.
      ------------------------------------------------------- */
-  panjang.dataset.animasi = 'on';
-
   const tl = gsap.timeline({
     defaults: { ease: 'none' },
     scrollTrigger: { trigger: panjang, start: 'top top', end: 'bottom bottom', scrub: 0.65 },

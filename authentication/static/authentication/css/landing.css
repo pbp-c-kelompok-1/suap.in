@@ -151,7 +151,16 @@ main{position:relative;z-index:10}
   margin:0 auto clamp(22px,4vw,34px);
   filter:drop-shadow(0 26px 34px var(--sh-d-soft));
 }
-.cerita-panjang[data-animasi="on"] .piring-diam{display:none}
+/* Saat panggung dipasang, piring diam keluar dari aliran dan dipasang di
+   tempat piring 3D akan muncul, lalu memudar begitu teksturnya siap. Kalau ia
+   tetap di aliran, hilangnya membuat seluruh takarir melompat. */
+.cerita-panjang[data-animasi="on"] .piring-diam{
+  position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
+  width:min(38vw,330px);margin:0;
+  transition:opacity .45s;
+  pointer-events:none;
+}
+.cerita-panjang[data-animasi="on"][data-siap="ya"] .piring-diam{opacity:0}
 
 .babak-teks{
   width:min(52ch,100%);
