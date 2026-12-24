@@ -1,0 +1,268 @@
+/* =========================================================
+   LANDING PAGE
+
+   Memakai token warna yang sama dengan dashboard (tokens.css) supaya tamu
+   yang mendaftar tidak merasa pindah ke produk lain saat masuk. Yang berbeda
+   hanya skala: dashboard rapat karena padat data, halaman ini lega karena
+   tugasnya cuma menjelaskan satu hal.
+
+   Tiga warna inti: teal merek, hijau gelap untuk teks, krem-hijau untuk latar.
+   Satu aksen: amber --warn, dipakai hanya untuk angka XP dan streak, sama
+   seperti di dalam aplikasi.
+   ========================================================= */
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Nunito',system-ui,-apple-system,sans-serif;
+  font-size:clamp(1rem,.95rem + .25vw,1.12rem);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:'Fredoka',system-ui,sans-serif;line-height:1.1;margin:0}
+p{margin:0}
+img{max-width:100%;height:auto;display:block}
+
+/* Fokus terlihat di mana pun, bukan cuma di tombol. */
+a:focus-visible,button:focus-visible{
+  outline:3px solid var(--teal-500);
+  outline-offset:3px;
+  border-radius:6px;
+}
+
+.lewati{
+  position:absolute;left:-9999px;
+  background:var(--surface);color:var(--text);
+  padding:12px 18px;border-radius:12px;z-index:100;
+}
+.lewati:focus{left:16px;top:16px}
+
+/* ---------- ukuran dasar ---------- */
+.hero,.masalah,.cerita,.isi,.tutup,.atas,.bawah{
+  padding-inline:clamp(20px,5vw,56px);
+}
+.masalah,.cerita,.isi,.tutup{
+  max-width:1080px;margin-inline:auto;
+}
+
+/* ---------- bar atas ---------- */
+.atas{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  max-width:1200px;margin-inline:auto;
+  padding-block:18px;
+}
+.merek{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;min-height:44px}
+.merek b{font-family:'Fredoka',sans-serif;font-size:1.3rem}
+.merek img{border-radius:11px}
+.atas-nav{display:flex;align-items:center;gap:8px}
+.atas-nav>a:not(.tombol){
+  color:var(--text-2);text-decoration:none;font-weight:700;
+  padding:10px 12px;border-radius:12px;min-height:44px;display:inline-flex;align-items:center;
+}
+.atas-nav>a:not(.tombol):hover{color:var(--text)}
+
+/* ---------- tombol ---------- */
+.tombol{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:11px 20px;
+  border-radius:14px;font-weight:800;text-decoration:none;
+  font-family:'Nunito',sans-serif;
+  white-space:nowrap;
+  transition:transform .14s ease,box-shadow .14s ease;
+}
+/* teal-600 di atas teks putih hanya memberi rasio 4,33, di bawah ambang AA
+   4,5 untuk teks ukuran biasa. teal-700 memberi 6,60. */
+.tombol--isi{
+  background:var(--teal-700);color:#fff;
+  box-shadow:0 3px 0 var(--teal-900);
+}
+.tombol--isi:hover{transform:translateY(-2px);box-shadow:0 5px 0 var(--teal-900)}
+.tombol--isi:active{transform:translateY(2px);box-shadow:0 1px 0 var(--teal-900)}
+.tombol--garis{
+  color:var(--teal-700);
+  box-shadow:inset 0 0 0 2px var(--teal-300);
+}
+.tombol--garis:hover{box-shadow:inset 0 0 0 2px var(--teal-500)}
+.tombol--besar{min-height:52px;padding:14px 28px;font-size:1.05rem}
+
+/* ---------- hero ---------- */
+.hero{
+  max-width:1200px;margin-inline:auto;
+  display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,5vw,64px);
+  align-items:center;
+  padding-block:clamp(40px,7vw,88px) clamp(48px,8vw,104px);
+}
+h1{font-size:clamp(2.3rem,1.5rem + 3.6vw,4.4rem);font-weight:700;letter-spacing:-.02em}
+/* Baris kedua judul dibedakan warnanya, bukan diberi gradien: satu warna
+   merek lebih mudah dibaca dan tidak berubah artinya di mode gelap. */
+.tekan{color:var(--teal-600)}
+.hero-sub{
+  margin-top:20px;max-width:46ch;
+  font-size:clamp(1.05rem,1rem + .35vw,1.25rem);color:var(--text-2);
+}
+.hero-aksi{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.hero-catatan{margin-top:18px;font-size:.92rem;color:var(--text-2)}
+
+/* ---------- piring ----------
+   Piring ini digambar dengan CSS, bukan foto. Dua alasan: ia tampil seketika
+   tanpa menunggu unduhan apa pun, dan ia tetap jadi cadangan nanti saat
+   adegan WebGL dipasang di tempat yang sama. Perangkat tanpa WebGL melihat
+   ini, bukan kotak kosong.
+
+   Lauknya sengaja digambar sebagai gundukan terpisah, bukan potongan
+   lingkaran. Versi pertama memakai conic-gradient dan hasilnya terbaca
+   sebagai diagram pie, bukan makanan. */
+.hero-adegan{display:grid;place-items:center;min-height:min(58vw,420px)}
+.piring{
+  position:relative;
+  width:min(74vw,400px);aspect-ratio:1;
+  border-radius:50%;
+  background:var(--surface);
+  box-shadow:
+    0 24px 48px var(--sh-d-soft),
+    inset 0 -7px 16px rgba(0,0,0,.06);
+  display:grid;place-items:center;
+}
+/* Cekungan piring. */
+.piring::after{
+  content:'';position:absolute;inset:9%;border-radius:50%;
+  box-shadow:inset 0 3px 10px rgba(0,0,0,.07);
+}
+.piring-putar{
+  position:absolute;inset:0;
+  animation:putar 34s linear infinite;
+}
+.lauk{
+  position:absolute;border-radius:50%;
+  box-shadow:inset 0 -5px 10px rgba(0,0,0,.16), 0 2px 5px rgba(0,0,0,.1);
+}
+/* Nasi di tengah, agak melebar, seperti nasi yang ditumpuk di piring. */
+.lauk--nasi{
+  width:46%;height:42%;left:27%;top:30%;
+  border-radius:50% 50% 46% 46%;
+  background:radial-gradient(ellipse at 38% 30%,#FFFDF7,#EFE6D2 72%,#E2D6BC);
+}
+.lauk--rendang{width:23%;height:21%;left:57%;top:22%;
+  background:radial-gradient(ellipse at 36% 28%,#8C5A33,#6B3F21 70%,#512F17)}
+.lauk--sayur{width:25%;height:20%;left:20%;top:19%;
+  background:radial-gradient(ellipse at 36% 28%,#4F8F45,#36702F 70%,#275421)}
+.lauk--sambal{width:16%;height:14%;left:60%;top:58%;
+  background:radial-gradient(ellipse at 36% 28%,#D9513A,#B13524 70%,#8A2718)}
+.lauk--telur{width:20%;height:18%;left:22%;top:57%;
+  background:radial-gradient(circle at 42% 38%,#F7C34B 0 26%,#FFFBF0 27%)}
+@keyframes putar{to{transform:rotate(360deg)}}
+
+/* ---------- masalah ---------- */
+.masalah{padding-block:clamp(40px,6vw,72px);border-top:1px solid var(--border)}
+.angka{
+  font-family:'Fredoka',sans-serif;
+  font-size:clamp(1.5rem,1.1rem + 1.9vw,2.6rem);
+  line-height:1.2;max-width:22ch;
+}
+.angka strong{color:var(--teal-600);font-size:1.5em;display:block;font-weight:700}
+.masalah-teks{margin-top:22px;max-width:60ch;color:var(--text-2)}
+
+/* ---------- cerita ----------
+   Nanti bagian inilah yang dipasangi adegan 3D dan di-pin saat scroll.
+   Sekarang strukturnya sudah final supaya penambahan animasi tidak perlu
+   mengubah markup lagi. */
+.cerita{padding-block:clamp(48px,7vw,88px)}
+.cerita-judul{font-size:clamp(1.7rem,1.2rem + 2.2vw,2.9rem);max-width:18ch}
+.babak{
+  display:grid;grid-template-columns:auto 1fr;gap:4px clamp(18px,3vw,34px);
+  padding-block:clamp(26px,4vw,40px);
+  border-bottom:1px solid var(--border);
+}
+.babak:first-of-type{margin-top:clamp(26px,4vw,44px);border-top:1px solid var(--border)}
+.babak-no{
+  grid-row:1 / span 2;
+  font-family:'Fredoka',sans-serif;font-size:1.1rem;font-weight:700;
+  color:var(--teal-500);padding-top:.35em;
+}
+.babak h3{font-size:clamp(1.25rem,1.1rem + .7vw,1.7rem)}
+.babak p{color:var(--text-2);max-width:54ch}
+
+/* ---------- isi ---------- */
+.isi{padding-block:clamp(48px,7vw,88px)}
+.isi h2{font-size:clamp(1.7rem,1.2rem + 2.2vw,2.9rem);max-width:20ch}
+/* Daftar bernomor, bukan kartu: lima hal setara yang dibaca berurutan tidak
+   butuh kotak sendiri-sendiri, dan kotak justru memaksa panjang teks jadi
+   seragam padahal isinya tidak. */
+.daftar{
+  list-style:none;counter-reset:n;
+  margin:clamp(28px,4vw,46px) 0 0;padding:0;
+}
+.daftar li{
+  counter-increment:n;
+  display:grid;grid-template-columns:auto 1fr;gap:4px clamp(18px,3vw,34px);
+  padding-block:clamp(22px,3vw,32px);
+  border-top:1px solid var(--border);
+}
+.daftar li::before{
+  content:counter(n,decimal-leading-zero);
+  grid-row:1 / span 2;
+  font-family:'Fredoka',sans-serif;font-weight:700;
+  color:var(--teal-500);padding-top:.35em;
+}
+.daftar h3{font-size:clamp(1.15rem,1.05rem + .5vw,1.45rem)}
+.daftar p{color:var(--text-2);max-width:56ch;margin-top:6px}
+
+/* ---------- penutup ---------- */
+.tutup{
+  padding-block:clamp(56px,8vw,104px);
+  border-top:1px solid var(--border);
+  text-align:center;
+}
+.tutup h2{font-size:clamp(1.8rem,1.2rem + 2.6vw,3.2rem)}
+.tutup .tombol{margin-top:30px}
+.tutup-masuk{margin-top:26px;color:var(--text-2);font-size:.95rem}
+/* Dulu "Masuk" adalah tautan sebaris setinggi 21px di tengah kalimat. Dipisah
+   jadi tombolnya sendiri supaya punya target sentuh utuh. */
+.tutup-masuk .tombol{margin-top:10px}
+
+/* ---------- kaki ---------- */
+.bawah{
+  border-top:1px solid var(--border);
+  padding-block:26px;
+  max-width:1080px;margin-inline:auto;
+}
+.bawah p{color:var(--text-2);font-size:.9rem}
+
+/* =========================================================
+   LAYAR SEMPIT
+   ========================================================= */
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;padding-block:28px 56px}
+  /* Piring naik ke atas teks: di layar sempit gambar dulu baru kalimat
+     terasa lebih wajar daripada menggulir melewati teks untuk melihatnya. */
+  .hero-adegan{order:-1;min-height:auto;margin-bottom:8px}
+  .piring{width:min(52vw,236px)}
+  .hero-sub{max-width:none}
+}
+@media (max-width:720px){
+  /* Dua tautan teks dilepas dari bar atas supaya "Masuk" dan "Daftar" tetap
+     muat tanpa mengecilkan target sentuh. Keduanya tetap terjangkau lewat
+     menggulir, dan ada lagi di penutup halaman. */
+  .atas-nav>a:not(.tombol){display:none}
+  .atas{padding-block:14px}
+  .hero-aksi .tombol{flex:1 1 100%}
+}
+@media (max-width:420px){
+  .merek b{font-size:1.15rem}
+  .tombol{padding:11px 15px}
+  .babak,.daftar li{grid-template-columns:1fr}
+  .babak-no,.daftar li::before{grid-row:auto;padding-top:0}
+}
+
+/* =========================================================
+   HORMATI SETELAN PENGGUNA
+   ========================================================= */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .piring-putar{animation:none}
+  .tombol{transition:none}
+  .tombol--isi:hover{transform:none}
+}

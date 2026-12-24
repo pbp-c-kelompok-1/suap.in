@@ -1,0 +1,146 @@
+{% load static %}<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suap.in — Foto makananmu, jaga bumiku.</title>
+  <meta name="description" content="Foto makananmu, Suap.in menghitung jejak karbonnya. Dibuat untuk makanan Indonesia, untuk mahasiswa yang makan di luar tiap hari.">
+
+  <link rel="icon" href="{% static 'images/logo.png' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'challenge/css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'authentication/css/landing.css' %}">
+</head>
+<body>
+
+<a class="lewati" href="#utama">Lewati ke konten</a>
+
+<header class="atas">
+  <a class="merek" href="/">
+    <img src="{% static 'images/logo.png' %}" alt="" width="40" height="40">
+    <b>Suap.in</b>
+  </a>
+  <nav class="atas-nav" aria-label="Navigasi utama">
+    <a href="#cara">Cara kerja</a>
+    <a href="#isi">Isinya</a>
+    <a class="tombol tombol--garis" href="{% url 'authentication:login' %}">Masuk</a>
+    <a class="tombol tombol--isi" href="{% url 'authentication:register' %}">Daftar gratis</a>
+  </nav>
+</header>
+
+<main id="utama">
+
+  <section class="hero">
+    <div class="hero-teks">
+      <h1>Foto makananmu,<br><span class="tekan">jaga bumiku.</span></h1>
+      <p class="hero-sub">
+        Satu foto sebelum makan. Suap.in mengenali lauknya, menghitung emisi
+        karbonnya, dan mencatatnya jadi streak yang tidak mau kamu putuskan.
+      </p>
+      <div class="hero-aksi">
+        <a class="tombol tombol--isi tombol--besar" href="{% url 'authentication:register' %}">Mulai gratis</a>
+        <a class="tombol tombol--garis tombol--besar" href="#cara">Lihat cara kerjanya</a>
+      </div>
+      <p class="hero-catatan">Dibuat untuk makanan Indonesia, bukan terjemahan dari menu Barat.</p>
+    </div>
+
+    <div class="hero-adegan" aria-hidden="true">
+      <div class="piring">
+        <div class="piring-putar">
+          <span class="lauk lauk--nasi"></span>
+          <span class="lauk lauk--rendang"></span>
+          <span class="lauk lauk--sayur"></span>
+          <span class="lauk lauk--sambal"></span>
+          <span class="lauk lauk--telur"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="masalah">
+    <p class="angka"><strong>26%</strong> emisi karbon global datang dari sektor pangan.</p>
+    <p class="masalah-teks">
+      Lebih besar dari seluruh transportasi darat digabung. Tapi di Indonesia
+      belum ada cara mudah untuk tahu berapa dampak dari makan siang hari ini.
+      Kalkulator yang ada memakai menu Barat, mewajibkan input manual yang
+      ribet, dan tidak ada yang membuat orang mau kembali besok.
+    </p>
+  </section>
+
+  <section class="cerita" id="cara">
+    <h2 class="cerita-judul">Empat detik, dari piring ke catatan.</h2>
+
+    <article class="babak" id="babak-1">
+      <p class="babak-no">01</p>
+      <h3>Makananmu, apa adanya</h3>
+      <p>Nasi padang, mie ayam, soto. Tidak perlu memilah per bahan, tidak perlu menimbang.</p>
+    </article>
+
+    <article class="babak" id="babak-2">
+      <p class="babak-no">02</p>
+      <h3>Satu foto</h3>
+      <p>Buka kamera, arahkan ke piring. Itu saja yang kamu lakukan.</p>
+    </article>
+
+    <article class="babak" id="babak-3">
+      <p class="babak-no">03</p>
+      <h3>Hasilnya keluar</h3>
+      <p>Tiap item terdeteksi terpisah, dengan emisinya sendiri, lalu satu saran yang bisa kamu pakai besok.</p>
+    </article>
+
+    <article class="babak" id="babak-4">
+      <p class="babak-no">04</p>
+      <h3>XP masuk, streak jalan</h3>
+      <p>Catatanmu jadi angka, angka jadi level, level membuka episode komik berikutnya.</p>
+    </article>
+  </section>
+
+  <section class="isi" id="isi">
+    <h2>Yang membuat orang kembali besok</h2>
+
+    <ol class="daftar">
+      <li>
+        <h3>Streak yang benar-benar putus</h3>
+        <p>Foto minimal satu makanan per hari. Lewat sehari, streak hilang.
+          Ada freeze maksimal dua kali seminggu, diambil dari hadiah harian.</p>
+      </li>
+      <li>
+        <h3>Papan peringkat tiga lapis</h3>
+        <p>Teman, kampus, nasional. Ditambah tantangan satu lawan satu dan
+          perang antar universitas.</p>
+      </li>
+      <li>
+        <h3>Avatar yang menanggung akibatnya</h3>
+        <p>Benih, tunas, pohon kecil, pohon besar, hutan. Kondisinya mengikuti
+          streak dan skor karbonmu, dan terlihat di profil publikmu.</p>
+      </li>
+      <li>
+        <h3>Komik yang terbuka pelan-pelan</h3>
+        <p>Tiap foto memberi XP, tiap level membuka satu episode tentang
+          perjalanan makanan dari sumbernya sampai ke piringmu.</p>
+      </li>
+      <li>
+        <h3>Scanner yang paham makanan sini</h3>
+        <p>Model yang dilatih khusus makanan Indonesia, dengan empat lapis
+          cadangan supaya tidak bergantung pada satu layanan.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tutup">
+    <h2>Besok kamu tetap makan.<br>Sekalian saja dicatat.</h2>
+    <a class="tombol tombol--isi tombol--besar" href="{% url 'authentication:register' %}">Daftar gratis</a>
+    <p class="tutup-masuk">Sudah punya akun?<br>
+      <a class="tombol tombol--garis" href="{% url 'authentication:login' %}">Masuk</a></p>
+  </section>
+
+</main>
+
+<footer class="bawah">
+  <p>Suap.in — proyek Pemrograman Berbasis Platform, Fakultas Ilmu Komputer Universitas Indonesia.</p>
+</footer>
+
+</body>
+</html>

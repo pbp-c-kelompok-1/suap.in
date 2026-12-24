@@ -11,10 +11,22 @@ from gamification.forms import BadgeForm
 from scanner.models import CarbonBudget, FoodLog
 from scanner.services import calculate_carbon_analogy, get_carbon_status
 
+from authentication.views import landing_view
 from challenge.views import DEFAULT_BUDGET_GRAMS, week_totals_by_day
 
 from django.utils import timezone
 from datetime import timedelta
+
+
+def home_view(request):
+    """`/` menyajikan dua halaman berbeda tergantung siapa yang membuka.
+
+    Namanya tetap terdaftar sebagai `gamification:dashboard` supaya seluruh
+    tautan di template tidak perlu diubah.
+    """
+    if not request.user.is_authenticated:
+        return landing_view(request)
+    return dashboard_view(request)
 
 
 def dashboard_view(request):

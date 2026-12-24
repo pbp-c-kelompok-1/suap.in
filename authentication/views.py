@@ -46,6 +46,15 @@ def register_view(request):
     return render(request, 'authentication/register.html', {'form': form})
 
 
+def landing_view(request):
+    """Halaman depan untuk tamu.
+
+    Dulu `/` selalu merender dashboard, dan tamu mendapat kerangka dashboard
+    tanpa isi: tidak menjelaskan apa pun dan tidak mengajak mendaftar.
+    """
+    return render(request, 'authentication/landing.html')
+
+
 def login_view(request):
     if request.content_type == 'application/json' or request.headers.get('Accept') == 'application/json':
         from . import api_views

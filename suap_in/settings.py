@@ -172,11 +172,23 @@ STORAGES = {
     },
 }
 
-# collectstatic dijalankan saat container start (lihat Procfile), jadi berkas
-# terkompresi tersedia di STATIC_ROOT. Finders tetap menyala sebagai jaring
-# pengaman: kalau collectstatic gagal, berkas statis masih tersaji dari direktori
-# app, bukan jadi 404 dan membuat seluruh situs tampil tanpa gaya.
-WHITENOISE_USE_FINDERS = True
+# PWS tidak pernah menjalankan collectstatic dan tidak membaca Procfile, jadi
+# STATIC_ROOT bisa terisi (dideploy lewat workflow) atau kosong (seseorang push
+# manual). Dua keadaan itu butuh penanganan berbeda, dan memilihnya lewat
+# variabel manual berarti cepat atau lambat ada yang salah menyetelnya.
+#
+# Kalau STATIC_ROOT terisi, WhiteNoise menyajikan dari sana, termasuk versi .gz
+# hasil CompressedStaticFilesStorage. Diukur: tokens.css 1.478 byte turun jadi
+# 667 byte dengan Content-Encoding: gzip.
+#
+# Kalau kosong, finders menyala dan berkas tersaji langsung dari direktori app.
+# Tanpa kompresi, tapi situsnya utuh. Ini yang terjadi kalau collectstatic
+# terlewat, dan jauh lebih baik daripada seluruh situs tampil tanpa gaya.
+#
+# Finders tidak bisa menyala bersamaan dengan kompresi: WhiteNoise menimpa entri
+# dari STATIC_ROOT dengan entri finders, dan entri finders tidak punya .gz.
+_STATIC_ROOT_TERISI = STATIC_ROOT.is_dir() and any(STATIC_ROOT.iterdir())
+WHITENOISE_USE_FINDERS = not _STATIC_ROOT_TERISI
 # Autorefresh membaca ulang berkas dari disk tiap permintaan; hanya untuk dev.
 WHITENOISE_AUTOREFRESH = DEBUG
 

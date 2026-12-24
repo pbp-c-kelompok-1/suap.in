@@ -19,6 +19,30 @@ jobs:
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 
+      # PWS tidak pernah menjalankan collectstatic dan tidak membaca Procfile,
+      # jadi berkas statis disiapkan di sini lalu ikut terkirim. Hasilnya
+      # di-commit ke commit deploy saja, tidak pernah masuk ke GitHub, supaya
+      # keluaran build tidak menumpuk di repo.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Collect static files
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "collectstatic-only-not-used-at-runtime-0001"
+          DB_HOST: ""
+        run: python manage.py collectstatic --noinput
+
+      - name: Commit static files for deploy only
+        run: |
+          git add -f staticfiles
+          git commit -m "chore(deploy): sertakan berkas statis hasil collectstatic" || echo "tidak ada perubahan"
+
       - name: Push to PWS
         env:
           PWS_URL: ${{ secrets.PWS_URL }}

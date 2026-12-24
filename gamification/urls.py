@@ -4,7 +4,7 @@ from . import views, api_views
 app_name = 'gamification'
 
 urlpatterns = [
-    path('', views.dashboard_view, name='dashboard'),
+    path('', views.home_view, name='dashboard'),
     path('streak/', views.streak_view, name='streak'),
     path('level/', views.level_view, name='level'),
     path('badges/', views.badges_view, name='badges'),

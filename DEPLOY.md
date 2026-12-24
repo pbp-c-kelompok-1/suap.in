@@ -29,11 +29,50 @@ PWS **tidak membaca Procfile**. Perintah yang dijalankan container, dibaca dari
 ```
 
 - PWS menjalankan `manage.py migrate` otomatis sebelum gunicorn.
-- PWS **tidak** menjalankan `collectstatic`. `staticfiles/` ada di `.gitignore`,
-  jadi `STATIC_ROOT` di container selalu kosong dan log memuat
-  `UserWarning: No directory at: /app/staticfiles/`. Karena itu
-  `WHITENOISE_USE_FINDERS` harus tetap `True`; mematikannya membuat seluruh CSS
-  dan JS jadi 404.
+- PWS **tidak** menjalankan `collectstatic`, dan tidak membaca Procfile.
+
+### Berkas statis dan kompresi
+
+Karena PWS tidak pernah menjalankan `collectstatic`, dulu `STATIC_ROOT` selalu
+kosong dan WhiteNoise menyajikan dari finders. Finders tidak punya versi `.gz`,
+jadi semua berkas statis terkirim mentah. Diukur di produksi: `tokens.css`
+1.478 byte dikirim utuh 1.478 byte, tanpa `Content-Encoding`.
+
+Diuji dengan gunicorn lokal:
+
+| finders | STATIC_ROOT | hasil |
+|---|---|---|
+| ON | kosong | 1.478 byte, tanpa kompresi |
+| ON | terisi | 1.478 byte, tanpa kompresi |
+| OFF | terisi | **667 byte, `Content-Encoding: gzip`** |
+
+Finders tidak bisa menyala bersamaan dengan kompresi: WhiteNoise menimpa entri
+dari `STATIC_ROOT` dengan entri finders, dan entri finders tidak punya `.gz`.
+
+Penanganannya ada di dua tempat:
+
+1. **`deploy.yml` menjalankan `collectstatic`** lalu meng-commit `staticfiles/`
+   ke commit deploy saja, tepat sebelum push ke PWS. Hasilnya tidak pernah
+   masuk ke GitHub, jadi keluaran build tidak menumpuk di repo.
+2. **`settings.py` memilih sendiri.** `WHITENOISE_USE_FINDERS` tidak lagi
+   disetel manual, tapi dihitung dari apakah `STATIC_ROOT` terisi. Kalau
+   terisi, kompresi menyala. Kalau kosong (misalnya ada yang `git push pws`
+   langsung dari laptop), finders menyala dan situsnya tetap utuh, cuma tanpa
+   kompresi.
+
+Jangan ganti itu jadi nilai tetap. Nilai tetap `True` berarti kompresi tidak
+pernah menyala; nilai tetap `False` berarti satu push manual membuat seluruh
+CSS dan JS jadi 404.
+
+Kalau push ke PWS manual dan mau tetap dapat kompresi, jalankan dulu:
+
+```
+python manage.py collectstatic --noinput
+git add -f staticfiles && git commit -m "chore(deploy): berkas statis"
+git push --force pws HEAD:master
+```
+
+Commit itu jangan di-push ke GitHub.
 - Menyetel gunicorn hanya bisa lewat `GUNICORN_CMD_ARGS` di halaman Environs.
   argv milik PWS menang atas variabel itu, jadi `--workers` di sana tidak
   berpengaruh. Flag lain (`--threads`, `--timeout`, `--preload`,
