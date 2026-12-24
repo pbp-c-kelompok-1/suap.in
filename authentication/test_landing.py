@@ -333,3 +333,30 @@ class LompatanTautanTests(TestCase):
         cocok = re.search(r'scroll-margin-top:\s*([^;}]+)', css)
         self.assertIsNotNone(cocok, 'scroll-margin-top tidak dipasang')
         self.assertIn('--tinggi-atas', cocok.group(1))
+
+
+class LetakBabakTests(TestCase):
+    """Keterangan babak bernomor di kolom kiri, babak awal di tengah.
+
+    Aturan sebelumnya ditulis sebagai ".babak:not(:first-child) .babak-teks",
+    padahal .babak-teks justru induk dari .babak. Selektor keturunan itu tidak
+    pernah cocok dengan apa pun, jadi aturannya mati tanpa pesan apa pun dan
+    semua keterangan kembali ke tengah.
+    """
+
+    def _css(self):
+        return (BASIS / 'authentication' / 'static' / 'authentication'
+                / 'css' / 'landing.css').read_text()
+
+    def test_memakai_selektor_anak_bukan_keturunan(self):
+        css = self._css()
+        self.assertIn('.babak-teks>.babak{', css)
+        self.assertNotIn('.babak:not(:first-child) .babak-teks', css)
+
+    def test_babak_awal_dibedakan(self):
+        css = self._css()
+        self.assertIn('.babak-teks>.babak-awal{', css)
+
+    def test_babak_awal_ada_di_markup(self):
+        isi = self.client.get('/').content.decode()
+        self.assertIn('class="babak babak-awal"', isi)

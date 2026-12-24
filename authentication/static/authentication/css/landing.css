@@ -262,37 +262,53 @@ main{position:relative;z-index:10}
   position:relative;z-index:2;
 }
 
-/* Di layar lebar keterangannya pindah ke kolom kiri.
+/* Di layar lebar keterangan babak pindah ke kolom kiri.
 
    Alasannya ruang, bukan selera. Ponsel yang melayang di atas piring
    memakai 460 piksel tegak dan piringnya 370 piksel lagi; setelah
    ditumpuk sebagian, pasangan itu butuh sekitar 650 piksel. Antara bilah
    atas dan keterangan yang duduk di bawah hanya tersisa 548 piksel, jadi
    salah satu harus mengalah: piringnya mengecil, atau keterangannya
-   pindah. Sisi kiri dan kanan panggung memang kosong, jadi di sanalah
-   tempatnya, dan piringnya tetap besar.
+   pindah. Sisi kiri panggung memang kosong, jadi di sanalah tempatnya,
+   dan piringnya tetap besar.
+
+   Babak awal, yang isinya logo dan tagline, tidak ikut: tempatnya di
+   tengah, tepat di bawah piring.
+
+   Semua babak berbagi satu sel grid yang sama, jadi yang membedakan
+   keduanya adalah justify-self dan align-self per babak, bukan aturan di
+   wadahnya. Versi sebelumnya menulis ".babak:not(:first-child)
+   .babak-teks", padahal .babak-teks justru induk dari .babak; selektor itu
+   tidak pernah cocok dengan apa pun, jadi aturannya mati dan semua
+   keterangan kembali ke tengah.
 
    Di bawah 1100px kolomnya terlalu sempit untuk dua baris judul, jadi
-   keterangannya kembali ke bawah dan panggungnya yang menyesuaikan. */
+   semua keterangan kembali ke bawah. */
 @media (min-width:1100px){
-  .cerita-panjang[data-animasi="on"] .panggung{justify-content:center}
-  /* Babak pertama tidak ikut pindah: isinya logo dan taglinenya, dan
-     tempatnya tepat di bawah piring, di tengah. Yang pindah ke kolom kiri
-     hanya keterangan babak berikutnya, saat ponsel sudah masuk dan butuh
-     tinggi penuhnya. */
-  .cerita-panjang[data-animasi="on"] .babak:not(:first-child) .babak-teks{
+  .cerita-panjang[data-animasi="on"] .babak-teks{
+    width:100%;max-width:none;
+    flex:1 1 auto;
+    align-content:stretch;
+  }
+  .cerita-panjang[data-animasi="on"] .babak-teks>.babak{
+    justify-self:start;
+    align-self:center;
     width:min(34ch,36vw);
-    margin-inline:0 auto;
     margin-left:clamp(10px,3vw,48px);
     text-align:left;
   }
-  .cerita-panjang[data-animasi="on"] .babak:not(:first-child) .babak-no{
+  .cerita-panjang[data-animasi="on"] .babak-teks>.babak .babak-no{
     justify-content:flex-start;
   }
-  /* Babak pertama tetap duduk di bawah, bukan di tengah, supaya logonya
-     berada persis di bawah piringnya. */
-  .cerita-panjang[data-animasi="on"] .panggung:has(.babak:first-child){
-    justify-content:flex-end;
+  .cerita-panjang[data-animasi="on"] .babak-teks>.babak-awal{
+    justify-self:center;
+    align-self:end;
+    width:min(54ch,100%);
+    margin-left:0;
+    text-align:center;
+  }
+  .cerita-panjang[data-animasi="on"] .babak-teks>.babak-awal .babak-no{
+    justify-content:center;
   }
 }
 .babak h2{
