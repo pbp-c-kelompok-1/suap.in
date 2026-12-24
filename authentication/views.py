@@ -1,3 +1,4 @@
+import json
 import secrets
 import time
 from datetime import timedelta
@@ -46,13 +47,120 @@ def register_view(request):
     return render(request, 'authentication/register.html', {'form': form})
 
 
+# Empat piring yang dipakai adegan 3D di halaman depan. Nama lauknya adalah
+# kunci ke tabel scanner.FoodItem: angka karbonnya dibaca dari sana saat
+# halaman dirender, tidak ditulis ulang di sini, supaya kalau tim mengoreksi
+# satu baris di basis data, halaman depan ikut berubah dan tidak pernah
+# memajang angka yang sudah tidak dipakai aplikasinya sendiri.
+_PIRING_DEPAN = [
+    {
+        'berkas': 'opor-nasi',
+        'nama': 'Nasi putih dan opor ayam',
+        'item': ['Nasi Putih', 'Opor Ayam'],
+        'tukar': ('Opor Ayam', 'Tempe Goreng'),
+    },
+    {
+        'berkas': 'geprek-nasi',
+        'nama': 'Nasi putih dan ayam geprek',
+        'item': ['Nasi Putih', 'Geprek Ayam'],
+        'tukar': ('Geprek Ayam', 'Tahu Goreng'),
+    },
+    {
+        'berkas': 'opor-telur',
+        'nama': 'Opor ayam dan telur rebus',
+        'item': ['Opor Ayam', 'Telur Rebus', 'Telur Rebus'],
+        'tukar': ('Opor Ayam', 'Tempe Bacem'),
+    },
+    {
+        'berkas': 'nasi-uduk-telur',
+        'nama': 'Nasi uduk dan telur rebus',
+        'item': ['Nasi Uduk', 'Telur Rebus'],
+        'tukar': None,
+    },
+]
+
+
+def _susun_piring_depan():
+    """Mengubah _PIRING_DEPAN jadi data siap pakai untuk adegan di halaman depan.
+
+    Piring yang salah satu lauknya tidak ada di basis data dilewati, bukan
+    diisi angka cadangan: lebih baik halaman menampilkan tiga piring yang
+    angkanya benar daripada empat yang satu di antaranya karangan.
+    """
+    from scanner.models import FoodItem
+
+    nama_dibutuhkan = set()
+    for p in _PIRING_DEPAN:
+        nama_dibutuhkan.update(p['item'])
+        if p['tukar']:
+            nama_dibutuhkan.update(p['tukar'])
+    tabel = {f.name: f for f in FoodItem.objects.filter(name__in=nama_dibutuhkan)}
+
+    hasil = []
+    for p in _PIRING_DEPAN:
+        if any(n not in tabel for n in p['item']):
+            continue
+
+        # Lauk yang muncul dua kali digabung jadi satu baris berjumlah,
+        # bukan dua baris kembar: dua "Telur Rebus 198 g" berurutan terbaca
+        # seperti kesalahan tampilan, bukan seperti dua butir telur.
+        baris, total, urut = [], 0.0, {}
+        for nama in p['item']:
+            f = tabel[nama]
+            total += f.co2_per_serving_grams
+            if nama in urut:
+                b = urut[nama]
+                b['jumlah'] += 1
+                b['gram'] = round(f.co2_per_serving_grams * b['jumlah'])
+                b['nama'] = f'{f.name} x{b["jumlah"]}'
+            else:
+                b = {
+                    'nama': f.name,
+                    'gram': round(f.co2_per_serving_grams),
+                    'porsi': f.serving_size_description,
+                    'jumlah': 1,
+                }
+                urut[nama] = b
+                baris.append(b)
+
+        saran = None
+        if p['tukar'] and all(n in tabel for n in p['tukar']):
+            dari, ke = (tabel[n] for n in p['tukar'])
+            hemat = dari.co2_per_serving_grams - ke.co2_per_serving_grams
+            if hemat > 0:
+                saran = {
+                    'dari': dari.name,
+                    'ke': ke.name,
+                    'hemat': round(hemat),
+                }
+
+        bulat_total = round(total)
+        hasil.append({
+            'berkas': p['berkas'],
+            'nama': p['nama'],
+            'item': baris,
+            'total': bulat_total,
+            # Pemisah ribuan ditulis di sini, bukan lewat filter intcomma,
+            # karena intcomma memakai koma sementara penulisan angka Indonesia
+            # memakai titik.
+            'total_tampil': f'{bulat_total:,}'.replace(',', '.'),
+            'saran': saran,
+            'sumber': sorted({tabel[n].source for n in p['item']}),
+        })
+    return hasil
+
+
 def landing_view(request):
     """Halaman depan untuk tamu.
 
     Dulu `/` selalu merender dashboard, dan tamu mendapat kerangka dashboard
     tanpa isi: tidak menjelaskan apa pun dan tidak mengajak mendaftar.
     """
-    return render(request, 'authentication/landing.html')
+    piring = _susun_piring_depan()
+    return render(request, 'authentication/landing.html', {
+        'piring': piring,
+        'piring_json': json.dumps(piring, ensure_ascii=False),
+    })
 
 
 def login_view(request):

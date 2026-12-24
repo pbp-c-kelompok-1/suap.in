@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Suap.in">
+  <!-- Sendok yang sama dengan huruf i pada wordmark, dimiringkan 38 derajat.
+       Tegak lurus bentuk ini terbaca sebagai lubang kunci; miring, terbaca
+       sebagai alat makan. Bentuknya padat, bukan ruang kosong, karena ruang
+       kosong hilang di ukuran favicon. -->
+  <rect width="48" height="48" rx="13.5" fill="#0A857C"/>
+  <g fill="#fff" transform="translate(24 25) rotate(-38) scale(1.14)">
+    <rect x="-2.9" y="-2" width="5.8" height="18.5" rx="2.9"/>
+    <ellipse cx="0" cy="-8.6" rx="5.5" ry="8.8"/>
+  </g>
+</svg>

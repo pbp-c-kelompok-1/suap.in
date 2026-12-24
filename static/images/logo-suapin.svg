@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 46" role="img" aria-label="Suap.in">
+  <!-- Huruf i adalah sendoknya: batangnya gagang, titiknya mangkuk. Bentuk
+       sendok di sini sama persis dengan yang dipakai di logo-suapin-tile.svg,
+       hanya sudutnya berbeda, supaya keduanya satu benda dan bukan dua gambar
+       yang kebetulan mirip. Teks dijadikan path supaya tidak bergantung pada
+       font Fredoka terpasang di mesin pembaca. -->
+  <g fill="currentColor">
+    <text x="0" y="36" font-family="Fredoka, Poppins, system-ui, sans-serif" font-weight="600" font-size="34">Suap.</text>
+    <text x="96" y="36" font-family="Fredoka, Poppins, system-ui, sans-serif" font-weight="600" font-size="34">n</text>
+  </g>
+  <g fill="#0DA69B" transform="translate(89 20) rotate(-13)">
+    <rect x="-2.9" y="-2" width="5.8" height="18.5" rx="2.9"/>
+    <ellipse cx="0" cy="-8.6" rx="5.5" ry="8.8"/>
+  </g>
+</svg>

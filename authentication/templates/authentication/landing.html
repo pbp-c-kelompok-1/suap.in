@@ -4,193 +4,231 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Suap.in — Foto makananmu, jaga bumiku.</title>
-  <meta name="description" content="Foto makananmu, Suap.in menghitung jejak karbonnya. Dibuat untuk makanan Indonesia, untuk mahasiswa yang makan di luar tiap hari.">
+  <meta name="description" content="Foto sepiring makananmu. Suap.in mengenali lauknya satu per satu dan menghitung emisi karbonnya. Dibuat untuk makanan Indonesia.">
 
-  <link rel="icon" href="{% static 'images/logo.png' %}">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'challenge/css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'authentication/css/landing.css' %}">
+
+  {% comment %} Piring pertama satu-satunya yang terlihat sebelum pengguna menggulir, jadi
+     menunggu JavaScript memintanya berarti layar pertama kosong lebih lama. {% endcomment %}
+  {% if piring %}<link rel="preload" as="image" href="{% static 'images/piring/' %}{{ piring.0.berkas }}.webp">{% endif %}
 </head>
 <body>
 
-<a class="lewati" href="#utama">Lewati ke konten</a>
+<a class="lewati" href="#isi">Lewati ke isi halaman</a>
 
-<header class="atas">
-  <a class="merek" href="/">
-    <img src="{% static 'images/logo-128.png' %}" alt="" width="40" height="40">
-    <b>Suap.in</b>
+<header class="atas" id="atas">
+  <a class="merek" href="/" aria-label="Suap.in, ke beranda">
+    {% comment %} Wordmark ditempel langsung, bukan lewat <img>: SVG di dalam <img> tidak
+       bisa memakai font halaman, jadi Fredoka-nya tidak akan terpakai. {% endcomment %}
+    <svg class="merek-svg" viewBox="0 0 152 46" role="img" aria-label="Suap.in">
+      <text x="0" y="36" font-size="34" font-weight="600">Suap.</text>
+      <text x="96" y="36" font-size="34" font-weight="600">n</text>
+      <g class="merek-sendok" transform="translate(89 20) rotate(-13)">
+        <rect x="-2.9" y="-2" width="5.8" height="18.5" rx="2.9"/>
+        <ellipse cx="0" cy="-8.6" rx="5.5" ry="8.8"/>
+      </g>
+    </svg>
   </a>
-  <nav class="atas-nav" aria-label="Navigasi utama">
-    <a href="#cara">Cara kerja</a>
-    <a href="#isi">Isinya</a>
-    <a class="tombol tombol--garis" href="{% url 'authentication:login' %}">Masuk</a>
+  <nav class="atas-aksi" aria-label="Akun">
+    <a class="tombol tombol--polos" href="{% url 'authentication:login' %}">Masuk</a>
     <a class="tombol tombol--isi" href="{% url 'authentication:register' %}">Daftar gratis</a>
   </nav>
 </header>
 
-<main id="utama">
+{% comment %} Kanvas 3D menempel di belakang halaman. Ia hanya menggambar saat bagian yang
+   memakainya terlihat, dan tidak pernah menerima klik: semua tombol ada di
+   lapisan HTML di atasnya. {% endcomment %}
+<canvas id="pentas" class="pentas" aria-hidden="true"></canvas>
 
-  <section class="hero">
-    <div class="hero-teks">
-      <h1>Foto makananmu,<br><span class="tekan">jaga bumiku.</span></h1>
-      <p class="hero-sub">
-        Satu foto sebelum makan. Suap.in mengenali lauknya, menghitung emisi
-        karbonnya, dan mencatatnya jadi streak yang tidak mau kamu putuskan.
+<main>
+
+<section class="cerita" id="cara">
+  <div class="cerita-panjang" id="ceritaPanjang">
+    <div class="panggung" id="panggung">
+
+{% if piring %}
+      {% comment %}
+        Piring diam untuk keadaan tanpa panggung 3D: layar sempit, WebGL mati,
+        JavaScript gagal, atau pengguna meminta pengurangan gerak. Tanpa ini
+        layar pertama di ponsel tidak punya satu gambar pun. CSS
+        menyembunyikannya begitu panggungnya benar-benar terpasang.
+      {% endcomment %}
+      <img class="piring-diam" src="{% static 'images/piring/' %}{{ piring.0.berkas }}.webp"
+           alt="{{ piring.0.nama }}, dilihat dari atas" width="640" height="640">
+{% endif %}
+      <div class="babak-teks" id="babakTeks">
+        <article class="babak babak--judul" data-babak="0">
+          <h1>Foto makananmu,<br><span class="tekan">jaga bumiku.</span></h1>
+          <p>Satu foto sebelum makan. Suap.in mengenali lauknya, menghitung
+             emisi karbonnya, dan mencatatnya jadi streak.</p>
+        </article>
+
+        <article class="babak" data-babak="1">
+          <span class="babak-no">01</span>
+          <h2>Makananmu, apa adanya</h2>
+          <p>Nasi padang, mie ayam, soto. Tidak perlu memilah per bahan,
+             tidak perlu menimbang.</p>
+        </article>
+
+        <article class="babak" data-babak="2">
+          <span class="babak-no">02</span>
+          <h2>Satu foto</h2>
+          <p>Buka kamera, arahkan ke piring. Itu saja yang kamu lakukan.</p>
+        </article>
+
+        <article class="babak" data-babak="3">
+          <span class="babak-no">03</span>
+          <h2>Tiap lauk terbaca sendiri</h2>
+          <p>Bukan satu angka gelondongan. Tiap item punya emisinya masing-masing,
+             jadi kamu tahu mana yang sebenarnya berat.</p>
+        </article>
+
+        <article class="babak" data-babak="4">
+          <span class="babak-no">04</span>
+          <h2>Angkanya keluar</h2>
+          <p>Lengkap dengan satu saran yang bisa dipakai besok, bukan ceramah.</p>
+          {% if piring %}<p class="babak-sumber">Angka diambil dari basis data
+             Suap.in, bersumber {{ piring.0.sumber|join:" dan " }}.</p>{% endif %}
+        </article>
+
+        <article class="babak" data-babak="5">
+          <span class="babak-no">05</span>
+          <h2>XP masuk, streak jalan</h2>
+          <p>Catatanmu jadi angka, angka jadi level, level membuka episode
+             komik berikutnya.</p>
+        </article>
+      </div>
+
+      <p class="petunjuk" id="petunjuk" aria-hidden="true">
+        <span class="petunjuk-garis"></span>gulir
       </p>
-      <div class="hero-aksi">
-        <a class="tombol tombol--isi tombol--besar" href="{% url 'authentication:register' %}">Mulai gratis</a>
-        <a class="tombol tombol--garis tombol--besar" href="#cara">Lihat cara kerjanya</a>
-      </div>
-      <p class="hero-catatan">Dibuat untuk makanan Indonesia, bukan terjemahan dari menu Barat.</p>
     </div>
+  </div>
+</section>
 
-    <div class="hero-adegan" aria-hidden="true">
-      <div class="piring">
-        <div class="piring-putar">
-          <span class="lauk lauk--nasi"></span>
-          <span class="lauk lauk--rendang"></span>
-          <span class="lauk lauk--sayur"></span>
-        </div>
+{% comment %} Bagian coba sendiri. Tanpa JavaScript ini tetap berguna: keempat piring dan
+   angkanya tampil sebagai daftar biasa yang bisa dibaca. {% endcomment %}
+{% if piring %}
+<section class="coba" id="coba">
+  <div class="coba-kepala">
+    <h2>Semua ini sudah ada angkanya</h2>
+    <p>Geser piringnya. Hasil scan di sebelahnya ikut berubah, dan semua
+       angkanya diambil dari basis data yang dipakai aplikasinya.</p>
+  </div>
+
+  <div class="coba-isi" id="cobaIsi">
+    <div class="coba-piring">
+      <div class="coba-seret" id="cobaSeret">
+        {% for p in piring %}
+          <figure class="piring-kartu{% if forloop.first %} aktif{% endif %}" data-indeks="{{ forloop.counter0 }}">
+            <img src="{% static 'images/piring/' %}{{ p.berkas }}.webp"
+                 alt="{{ p.nama }}, dilihat dari atas"
+                 width="640" height="640"
+                 {% if not forloop.first %}loading="lazy"{% endif %}>
+            <figcaption>{{ p.nama }}</figcaption>
+          </figure>
+        {% endfor %}
       </div>
-    </div>
-  </section>
 
-  <section class="masalah">
-    <p class="angka"><strong>26%</strong> emisi karbon global datang dari sektor pangan.</p>
-    <p class="masalah-teks">
-      Lebih besar dari seluruh transportasi darat digabung. Tapi di Indonesia
-      belum ada cara mudah untuk tahu berapa dampak dari makan siang hari ini.
-      Kalkulator yang ada memakai menu Barat, mewajibkan input manual yang
-      ribet, dan tidak ada yang membuat orang mau kembali besok.
-    </p>
-  </section>
-
-  <!-- Adegan scroll. Markup ini tetap terbaca utuh tanpa JavaScript:
-       tanpa JS, .cerita-panjang tidak dapat tinggi tambahan, panggungnya
-       tidak di-pin, dan keempat babak tampil berurutan sebagai teks biasa. -->
-  <section class="cerita" id="cara">
-    <h2 class="cerita-judul">Satu foto, dan selesai.</h2>
-
-    <div class="cerita-panjang" id="ceritaPanjang">
-      <div class="panggung" id="panggung">
-
-        <div class="adegan" id="adegan" aria-hidden="true">
-
-          <div class="piring piring--adegan" id="adeganPiring">
-            <div class="piring-putar">
-              <span class="lauk lauk--nasi"></span>
-              <span class="lauk lauk--rendang"></span>
-              <span class="lauk lauk--sayur"></span>
-            </div>
-          </div>
-
-          <div class="hp" id="adeganHp">
-            <div class="hp-layar">
-              <div class="hp-bingkai" id="hpBingkai">
-                <span></span><span></span><span></span><span></span>
-              </div>
-              <div class="hp-hasil" id="hpHasil">
-                <p class="hp-total"><strong id="hpAngka">1.280</strong> g CO<sub>2</sub></p>
-                <ul class="hp-item">
-                  <li><span>Nasi putih</span><b>240 g</b></li>
-                  <li><span>Ayam goreng</span><b>890 g</b></li>
-                  <li><span>Sayur asem</span><b>150 g</b></li>
-                </ul>
-                <p class="hp-saran">Tukar ayam goreng dengan tempe: hemat 605 g.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="xp" id="adeganXp">
-            <span class="xp-keping">+12 XP</span>
-            <span class="xp-keping">+12 XP</span>
-            <span class="xp-keping">+12 XP</span>
-            <span class="xp-keping">+12 XP</span>
-            <span class="xp-keping">+12 XP</span>
-          </div>
-        </div>
-
-        <div class="babak-teks">
-          <article class="babak" data-babak="1">
-            <p class="babak-no">01</p>
-            <h3>Makananmu, apa adanya</h3>
-            <p>Nasi padang, mie ayam, soto. Tidak perlu memilah per bahan, tidak perlu menimbang.</p>
-          </article>
-
-          <article class="babak" data-babak="2">
-            <p class="babak-no">02</p>
-            <h3>Satu foto</h3>
-            <p>Buka kamera, arahkan ke piring. Itu saja yang kamu lakukan.</p>
-          </article>
-
-          <article class="babak" data-babak="3">
-            <p class="babak-no">03</p>
-            <h3>Hasilnya keluar</h3>
-            <p>Tiap item terdeteksi terpisah, dengan emisinya sendiri, lalu satu saran
-              yang bisa kamu pakai besok.</p>
-            <p class="babak-sumber">Angka di layar diambil dari basis data Suap.in, bersumber FAO dan Our World in Data.</p>
-          </article>
-
-          <article class="babak" data-babak="4">
-            <p class="babak-no">04</p>
-            <h3>XP masuk, streak jalan</h3>
-            <p>Catatanmu jadi angka, angka jadi level, level membuka episode komik berikutnya.</p>
-          </article>
-        </div>
-
+      <div class="coba-tombol" id="cobaTombol">
+        {% for p in piring %}
+          <button type="button" class="titik{% if forloop.first %} aktif{% endif %}"
+                  data-indeks="{{ forloop.counter0 }}"
+                  aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
+            <span class="sr">{{ p.nama }}</span>
+          </button>
+        {% endfor %}
       </div>
     </div>
-  </section>
 
-  <section class="isi" id="isi">
-    <h2>Yang membuat orang kembali besok</h2>
+    <div class="coba-hasil" id="cobaHasil">
+      {% for p in piring %}
+        <article class="hasil{% if forloop.first %} aktif{% endif %}" data-indeks="{{ forloop.counter0 }}">
+          <p class="hasil-total"><strong>{{ p.total_tampil }}</strong> <span>g CO<sub>2</sub></span></p>
+          <ul class="hasil-item">
+            {% for it in p.item %}
+              <li><span>{{ it.nama }}</span><em>{{ it.gram }} g</em></li>
+            {% endfor %}
+          </ul>
+          {% if p.saran %}
+            <p class="hasil-saran">Tukar {{ p.saran.dari|lower }} dengan
+               {{ p.saran.ke|lower }}: hemat {{ p.saran.hemat }} g.</p>
+          {% else %}
+            <p class="hasil-saran hasil-saran--aman">Sudah di bawah rata-rata
+               sepiring makan siang. Tidak ada yang perlu ditukar.</p>
+          {% endif %}
+          <p class="hasil-sumber">Sumber: {{ p.sumber|join:", " }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 
-    <ol class="daftar">
-      <li>
-        <h3>Streak yang benar-benar putus</h3>
-        <p>Foto minimal satu makanan per hari. Lewat sehari, streak hilang.
-          Ada freeze maksimal dua kali seminggu, diambil dari hadiah harian.</p>
-      </li>
-      <li>
-        <h3>Papan peringkat tiga lapis</h3>
-        <p>Teman, kampus, nasional. Ditambah tantangan satu lawan satu dan
-          perang antar universitas.</p>
-      </li>
-      <li>
-        <h3>Avatar yang menanggung akibatnya</h3>
-        <p>Benih, tunas, pohon kecil, pohon besar, hutan. Kondisinya mengikuti
-          streak dan skor karbonmu, dan terlihat di profil publikmu.</p>
-      </li>
-      <li>
-        <h3>Komik yang terbuka pelan-pelan</h3>
-        <p>Tiap foto memberi XP, tiap level membuka satu episode tentang
-          perjalanan makanan dari sumbernya sampai ke piringmu.</p>
-      </li>
-      <li>
-        <h3>Scanner yang paham makanan sini</h3>
-        <p>Model yang dilatih khusus makanan Indonesia, dengan empat lapis
-          cadangan supaya tidak bergantung pada satu layanan.</p>
-      </li>
-    </ol>
-  </section>
+<section class="isi" id="isi">
+  <h2>Yang kamu dapat</h2>
+  <ol class="daftar">
+    <li>
+      <h3>Dibuat untuk makanan Indonesia</h3>
+      <p>Nasi uduk, opor, geprek, sayur asem. Bukan terjemahan dari menu Barat
+         yang tidak pernah cocok dengan apa yang benar-benar kamu makan.</p>
+    </li>
+    <li>
+      <h3>Angkanya bisa ditelusuri</h3>
+      <p>Tiap item menyebutkan sumbernya, FAO atau Our World in Data, dan ukuran
+         porsi yang dipakai. Tidak ada angka yang muncul begitu saja.</p>
+    </li>
+    <li>
+      <h3>Satu saran, bukan ceramah</h3>
+      <p>Setiap hasil berisi satu penukaran yang masuk akal beserta selisih
+         gramnya. Mau dipakai atau tidak, itu urusanmu.</p>
+    </li>
+    <li>
+      <h3>Streak yang menahanmu</h3>
+      <p>Catat tiap hari, streak jalan. Ada freeze kalau sedang tidak sanggup,
+         dan jumlahnya sama persis di web dan di aplikasi.</p>
+    </li>
+    <li>
+      <h3>Ada temannya</h3>
+      <p>Peringkat mingguan, tantangan satu lawan satu, dan cerita bergambar
+         yang terbuka seiring levelmu naik.</p>
+    </li>
+  </ol>
+</section>
 
-  <section class="tutup">
-    <h2>Besok kamu tetap makan.<br>Sekalian saja dicatat.</h2>
-    <a class="tombol tombol--isi tombol--besar" href="{% url 'authentication:register' %}">Daftar gratis</a>
-    <p class="tutup-masuk">Sudah punya akun?<br>
-      <a class="tombol tombol--garis" href="{% url 'authentication:login' %}">Masuk</a></p>
-  </section>
+<section class="tutup">
+  <h2>Mulai dari makan siang hari ini</h2>
+  <p>Gratis, tidak perlu kartu, dan foto pertamamu sudah menghasilkan angka.</p>
+  <a class="tombol tombol--isi tombol--besar" href="{% url 'authentication:register' %}">Buat akun</a>
+  <p class="tutup-masuk">Sudah punya akun?<br>
+    <a class="tombol tombol--garis" href="{% url 'authentication:login' %}">Masuk</a></p>
+</section>
 
 </main>
 
 <footer class="bawah">
-  <p>Suap.in — proyek Pemrograman Berbasis Platform, Fakultas Ilmu Komputer Universitas Indonesia.</p>
+  <p>Suap.in — proyek Pemrograman Berbasis Platform, Fakultas Ilmu Komputer
+     Universitas Indonesia.</p>
 </footer>
 
+{% if piring_json %}
+<script type="application/json" id="dataPiring">{{ piring_json|safe }}</script>
+<script type="application/json" id="jalurPiring">{"dasar": "{% static 'images/piring/' %}"}</script>
+{% endif %}
+
+{% comment %} three.js dipanggil lewat import map supaya di dalam landing.js namanya tetap
+   "three", tanpa menanam URL statis Django di dalam berkas JavaScript. {% endcomment %}
+<script type="importmap">
+{"imports": {"three": "{% static 'vendor/three/three.module.min.js' %}"}}
+</script>
 <script src="{% static 'vendor/gsap/gsap.min.js' %}" defer></script>
 <script src="{% static 'vendor/gsap/ScrollTrigger.min.js' %}" defer></script>
-<script src="{% static 'authentication/js/landing.js' %}" defer></script>
+<script type="module" src="{% static 'authentication/js/landing.js' %}"></script>
+
 </body>
 </html>
