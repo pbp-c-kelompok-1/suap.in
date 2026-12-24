@@ -1,0 +1,24 @@
+{% comment %}
+  Wordmark Suap.in: huruf i-nya adalah sendok, bentuk yang sama dengan tanda.
+
+  Ditata sebagai teks HTML, bukan <text> di dalam SVG. Versi SVG memakai
+  koordinat x yang dipatok ke lebar "Suap." dalam Fredoka, jadi begitu Fredoka
+  belum termuat atau ukurannya berubah, sendoknya terlepas dan muncul celah
+  panjang sebelum huruf n. Dengan teks HTML, lebar "Suap." diukur browser
+  sendiri dan sendoknya selalu duduk tepat di antara dua suku kata, di ukuran
+  berapa pun.
+
+  Sendoknya diukur dalam em, jadi ia ikut membesar bersama hurufnya tanpa
+  perlu ukuran khusus per tempat pakai.
+{% endcomment %}
+<span class="kata {{ kelas }}" role="img" aria-label="Suap.in"
+  ><span class="kata-suku" aria-hidden="true">Suap.</span
+  ><span class="kata-sendok" aria-hidden="true"
+    ><svg viewBox="0 0 11 33.9" focusable="false"
+      ><g transform="translate(5.5 17.4) rotate(-13)" fill="currentColor"
+        ><rect x="-2.2" y="-2" width="4.4" height="18.5" rx="2.2"/
+        ><ellipse cx="0" cy="-8.8" rx="5.5" ry="9.2"/></g
+      ></svg
+    ></span
+  ><span class="kata-suku" aria-hidden="true">n</span
+></span>

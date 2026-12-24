@@ -59,43 +59,143 @@ body::before{
   color:var(--teal-700);
   overflow:hidden;
 }
+.hias-sprite{position:absolute;width:0;height:0}
+
+/* Dua semburat warna yang hanyut pelan. Tugasnya memberi halaman gradasi
+   lembut supaya bidangnya tidak terbaca sebagai satu warna datar, dan
+   memberi bentuk-bentuk garis di atasnya sesuatu untuk dibedakan. Radial,
+   bukan linear dua warna: linear memberi halaman arah atas-bawah yang
+   bersaing dengan arah gulir. */
+.semburat{
+  position:absolute;border-radius:50%;
+  filter:blur(60px);
+  will-change:transform;
+}
+.semburat-a{
+  width:46vw;height:46vw;left:-10vw;top:-8vw;
+  background:radial-gradient(circle,color-mix(in srgb,var(--teal-500,#0DA69B) 26%,transparent),transparent 68%);
+  animation:hanyut-a 34s ease-in-out infinite alternate;
+}
+.semburat-b{
+  width:52vw;height:52vw;right:-14vw;bottom:-16vw;
+  background:radial-gradient(circle,color-mix(in srgb,#F2B33D 22%,transparent),transparent 68%);
+  animation:hanyut-b 41s ease-in-out infinite alternate;
+}
+@keyframes hanyut-a{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to{transform:translate3d(7vw,5vh,0) scale(1.14)}
+}
+@keyframes hanyut-b{
+  from{transform:translate3d(0,0,0) scale(1.08)}
+  to{transform:translate3d(-8vw,-6vh,0) scale(.94)}
+}
+
 .hias-bentuk{
   position:absolute;
   left:var(--x);top:var(--y);
-  transform:translate(-50%,-50%) rotate(var(--p));
-  opacity:.14;
+  width:var(--u,44px);height:var(--u,44px);
+  opacity:var(--o,.14);
   will-change:transform;
+  /* Ayunan kecil tiap bentuk, dengan tempo dan tunda berbeda-beda, jadi
+     latarnya tetap bernapas walau halamannya sedang diam. Diberikan ke
+     elemen dalam supaya tidak bertabrakan dengan geseran gulir yang
+     ditulis JavaScript ke elemen luar. */
+  transform:translate3d(-50%,calc(-50% + var(--geser,0px)),0);
+}
+.hias-bentuk use{
+  transform-box:fill-box;transform-origin:50% 50%;
+  animation:ayun var(--ayun,20s) ease-in-out infinite alternate;
+  animation-delay:var(--tunda,0s);
+  transform:rotate(var(--p,0deg));
+}
+@keyframes ayun{
+  from{transform:rotate(calc(var(--p,0deg) - 7deg)) translateY(-3px)}
+  to{transform:rotate(calc(var(--p,0deg) + 7deg)) translateY(3px)}
 }
 
 /* -------------------------------------------------------
    Bilah atas
    ------------------------------------------------------- */
+/* Wordmark bersama: bilah atas, hero, dan kaki halaman memakai satu aturan
+   ini dan hanya berbeda font-size. Sendoknya diukur dalam em, jadi ia ikut
+   membesar bersama hurufnya tanpa ukuran khusus per tempat pakai. */
+.kata{
+  font-family:Fredoka,sans-serif;font-weight:600;
+  color:currentColor;
+  white-space:nowrap;
+  display:inline-flex;align-items:baseline;
+}
+.kata-suku{letter-spacing:-.005em}
+/* Kotak sendok selebar huruf i dan setinggi tiang i, menumpu di garis alas.
+   Angkanya dari bentuk sendoknya sendiri (11 banding 33,9), bukan tebakan. */
+.kata-sendok{
+  display:inline-block;
+  width:.32em;height:.86em;
+  margin:0 .055em;
+  flex:0 0 auto;
+  color:var(--teal-700);
+}
+.kata-sendok svg{display:block;width:100%;height:100%;overflow:visible}
+
+.tanda{display:block;flex:0 0 auto}
+
+/* Bilah atas mengambang. Bukan bilah menempel penuh lebar: halaman ini
+   isinya satu adegan yang bergerak di belakangnya, dan bilah penuh lebar
+   memotongnya jadi dua kotak. Mengambang, adegannya terlihat lewat di
+   bawahnya dan halamannya terbaca sebagai satu bidang.
+
+   Latarnya tembus dan diburamkan, tapi 88 persen pekat, bukan 60-an seperti
+   kaca-kacaan yang biasa dipakai. Angkanya dihitung dari keadaan terburuk,
+   bukan dipilih karena enak dilihat: di akhir adegan piring menyerbu lensa
+   dan menutup seluruh layar, termasuk di belakang bilah ini. Dengan piring
+   paling gelap (sekitar #3A2A10) di belakang 82 persen putih, tautan menu
+   berwarna --text-2 jatuh ke rasio 4,05, di bawah ambang AA 4,5. Di 88 persen
+   dan dengan tautan diwarnai --teal-900, rasio terburuknya 8,9. */
 .atas{
-  position:fixed;top:0;left:0;right:0;z-index:40;
-  height:var(--tinggi-atas);
-  display:flex;align-items:center;gap:clamp(12px,3vw,28px);
-  padding:0 clamp(14px,4vw,40px);
-  transition:background .25s,box-shadow .25s,backdrop-filter .25s;
+  position:fixed;z-index:40;
+  top:clamp(8px,1.4vw,16px);
+  left:50%;transform:translateX(-50%);
+  width:min(1180px,calc(100% - clamp(16px,4vw,40px)));
+  border-radius:var(--lengkung-atas);
+  background:color-mix(in srgb,var(--surface) 88%,transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);
+  backdrop-filter:blur(16px) saturate(1.5);
+  border:1px solid color-mix(in srgb,var(--text) 9%,transparent);
+  box-shadow:
+    0 1px 1px color-mix(in srgb,var(--text) 4%,transparent),
+    0 10px 30px -12px color-mix(in srgb,var(--teal-900) 22%,transparent);
+  transition:box-shadow .3s ease,background .3s ease;
 }
 .atas[data-lengket="ya"]{
-  background:color-mix(in srgb,var(--bg) 88%,transparent);
-  backdrop-filter:blur(10px);
-  box-shadow:0 1px 0 color-mix(in srgb,var(--text) 10%,transparent);
+  background:color-mix(in srgb,var(--surface) 90%,transparent);
+  box-shadow:
+    0 1px 1px color-mix(in srgb,var(--text) 5%,transparent),
+    0 16px 40px -14px color-mix(in srgb,var(--teal-900) 30%,transparent);
+}
+
+/* Tiga kolom, yang pinggir sama lebar, jadi kolom tengah benar-benar di
+   tengah layar apa pun isi kiri-kanannya. */
+.atas-isi{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:clamp(12px,3vw,28px);
+  height:var(--tinggi-atas);
+  padding:0 clamp(12px,2.4vw,20px);
 }
 
 .merek{
-  display:flex;align-items:center;gap:9px;
+  display:inline-flex;align-items:center;gap:9px;
   text-decoration:none;color:var(--text);
-  font-family:Fredoka,sans-serif;font-weight:600;font-size:1.22rem;
-  flex:0 0 auto;
+  justify-self:start;
   min-height:44px;
 }
-.merek-tanda{display:block;flex:0 0 auto}
-.merek-teks span{color:var(--teal-700)}
+.merek-tanda{width:30px;height:30px;color:var(--teal-700)}
+.merek-kata{font-size:1.22rem}
 
-.atas-nav{display:flex;gap:clamp(10px,2.2vw,26px);margin-inline:auto}
+.atas-nav{display:flex;gap:clamp(10px,2.2vw,26px);justify-self:center}
 .atas-nav a{
-  color:var(--text-2);text-decoration:none;
+  color:var(--teal-900);text-decoration:none;
   font-size:.95rem;font-weight:500;
   padding:10px 4px;
   border-bottom:2px solid transparent;
@@ -103,7 +203,7 @@ body::before{
 }
 .atas-nav a:hover{color:var(--teal-700);border-bottom-color:var(--teal-700)}
 
-.atas-aksi{display:flex;align-items:center;gap:clamp(8px,1.6vw,16px);flex:0 0 auto}
+.atas-aksi{display:flex;align-items:center;justify-self:end;gap:clamp(8px,1.6vw,16px);flex:0 0 auto}
 .atas-masuk{
   color:var(--text);text-decoration:none;font-weight:600;font-size:.95rem;
   padding:11px 6px;
@@ -192,12 +292,8 @@ main{position:relative;z-index:10}
 }
 
 /* Layar pertama: logo besar di bawah piring. */
-.sambut{margin:0}
-.sambut-logo{display:block;margin:0 auto;width:min(58vw,230px);height:auto}
-.sambut-kata{
-  font-family:Fredoka,sans-serif;font-weight:700;font-size:38px;
-  fill:var(--text);
-}
+.sambut{margin:0;display:flex;justify-content:center}
+.sambut-kata{font-size:clamp(2rem,6.4vw,3.1rem);color:var(--text);font-weight:700}
 .sambut-kalimat{
   margin:14px 0 0 !important;
   font-size:clamp(1rem,2vw,1.18rem) !important;
@@ -313,7 +409,7 @@ section>.kotak>p{
 /* Piring yang sedang tampil terus berputar pelan. Putarannya di elemen
    sebelah dalam, terpisah dari transform masuk-keluar di elemen luar,
    supaya keduanya tidak saling menimpa. */
-.piring-kartu.aktif img{animation:putar-piring 34s linear infinite}
+.piring-kartu.aktif img{animation:putar-piring var(--tempo-putar,34s) linear infinite}
 @keyframes putar-piring{to{transform:rotate(360deg)}}
 
 .piring-kartu figcaption{
@@ -431,23 +527,9 @@ section>.kotak>p{
 /* -------------------------------------------------------
    Modul
    ------------------------------------------------------- */
-.modul-daftar{
-  width:min(1000px,100%);margin:clamp(28px,5vh,48px) auto 0;
-  list-style:none;padding:0;
-  display:grid;gap:clamp(14px,2.4vw,22px);
-  grid-template-columns:repeat(auto-fit,minmax(165px,1fr));
-  counter-reset:modul;
-}
-.modul-daftar li{
-  position:relative;padding:22px 20px 22px 0;
-  border-top:2px solid color-mix(in srgb,var(--teal-700) 28%,transparent);
-}
-.modul-daftar li::before{
-  counter-increment:modul;content:counter(modul,decimal-leading-zero);
-  display:block;margin-bottom:12px;
-  font-family:Fredoka,sans-serif;font-weight:600;font-size:.76rem;
-  letter-spacing:.2em;color:var(--teal-900);
-}
+
+
+
 .modul-daftar h3{
   margin:0 0 8px;font-family:Fredoka,sans-serif;font-weight:600;
   font-size:1.1rem;
@@ -460,23 +542,10 @@ section>.kotak>p{
 /* -------------------------------------------------------
    Daftar pembeda
    ------------------------------------------------------- */
-.daftar{
-  width:min(70ch,100%);margin:clamp(26px,5vh,46px) auto 0;
-  list-style:none;padding:0;counter-reset:poin;
-}
-.daftar li{
-  position:relative;padding:20px 0 20px 54px;
-  border-bottom:1px solid color-mix(in srgb,var(--text) 10%,transparent);
-  font-size:clamp(.95rem,1.7vw,1.03rem);line-height:1.66;
-  color:var(--text-2);
-}
+
+
 .daftar li:last-child{border-bottom:none}
-.daftar li::before{
-  counter-increment:poin;content:counter(poin,decimal-leading-zero);
-  position:absolute;left:0;top:22px;
-  font-family:Fredoka,sans-serif;font-weight:600;font-size:.86rem;
-  letter-spacing:.14em;color:var(--teal-900);
-}
+
 .daftar b{color:var(--text);font-weight:600}
 
 /* -------------------------------------------------------
@@ -497,8 +566,11 @@ section>.kotak>p{
   display:flex;flex-wrap:wrap;gap:clamp(20px,4vw,48px);
   align-items:flex-start;justify-content:space-between;
 }
-.bawah-merek{display:flex;gap:14px;align-items:flex-start;max-width:42ch}
-.bawah-merek svg{flex:0 0 auto}
+.bawah-merek{display:flex;flex-direction:column;gap:14px;align-items:flex-start;max-width:42ch}
+.bawah-logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);min-height:44px}
+.bawah-tanda{width:34px;height:34px;color:var(--teal-700)}
+.bawah-kata{font-size:1.3rem}
+
 .bawah-merek p{
   margin:0;font-size:.92rem;line-height:1.6;
   color:var(--text-2);
@@ -552,4 +624,126 @@ section>.kotak>p{
   .piring-kartu{transition:opacity .2s}
   .hias-bentuk{display:none}
   .tombol,.coba-panah{transition:none}
+}
+
+/* ----- kartu ----- */
+/* Satu bentuk kartu dipakai bersama modul dan bagian lain yang butuh bidang.
+   Bayangannya dua lapis: satu tipis sejarak 1px untuk tepi, satu lebar dan
+   lembut untuk jarak ke halaman. Satu bayangan saja selalu jadi salah satu
+   dari dua hal yang keliru: terlalu keras di tepi, atau mengambang tanpa
+   pijakan. */
+.kartu{
+  position:relative;
+  background:color-mix(in srgb,var(--surface) 86%,transparent);
+  border:1px solid color-mix(in srgb,var(--text) 8%,transparent);
+  border-radius:18px;
+  padding:clamp(18px,2.2vw,24px);
+  box-shadow:
+    0 1px 2px color-mix(in srgb,var(--text) 5%,transparent),
+    0 14px 30px -18px color-mix(in srgb,var(--teal-900) 34%,transparent);
+  transition:transform .22s ease,box-shadow .22s ease;
+}
+.kartu:hover{
+  transform:translateY(-3px);
+  box-shadow:
+    0 1px 2px color-mix(in srgb,var(--text) 6%,transparent),
+    0 22px 40px -20px color-mix(in srgb,var(--teal-900) 44%,transparent);
+}
+.kartu-ikon{
+  display:grid;place-items:center;
+  width:46px;height:46px;margin-bottom:14px;
+  border-radius:13px;
+  color:var(--teal-700);
+  background:color-mix(in srgb,var(--teal-500) 14%,transparent);
+}
+.kartu-ikon .ikon{width:26px;height:26px}
+.kartu-app{
+  display:inline-block;margin-top:12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:.76rem;color:var(--teal-700);
+  background:color-mix(in srgb,var(--teal-500) 11%,transparent);
+  padding:3px 8px;border-radius:7px;
+}
+
+.modul-daftar{
+  list-style:none;margin:0 auto;padding:0;
+  width:min(1180px,100%);
+  display:grid;gap:clamp(12px,1.6vw,18px);
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+}
+.modul-daftar li h3{
+  margin:0 0 6px;font-size:1.06rem;font-family:Fredoka,sans-serif;
+  color:var(--text);
+}
+.modul-daftar li p{margin:0;font-size:.93rem;line-height:1.62;color:var(--text-2)}
+
+/* ----- yang membedakannya ----- */
+.daftar{
+  list-style:none;margin:0 auto;padding:0;
+  width:min(1180px,100%);
+  display:grid;gap:clamp(10px,1.4vw,14px);
+  grid-template-columns:repeat(auto-fit,minmax(310px,1fr));
+}
+.daftar li{
+  position:relative;
+  padding:clamp(18px,2.2vw,24px);
+  padding-left:clamp(62px,6vw,74px);
+  background:color-mix(in srgb,var(--surface) 80%,transparent);
+  border:1px solid color-mix(in srgb,var(--text) 7%,transparent);
+  border-radius:16px;
+  font-size:.94rem;line-height:1.62;color:var(--text-2);
+}
+.daftar-no{
+  position:absolute;left:clamp(16px,1.8vw,22px);top:clamp(15px,1.9vw,21px);
+  font-family:Fredoka,sans-serif;font-weight:600;
+  font-size:1.5rem;line-height:1;
+  color:color-mix(in srgb,var(--teal-700) 32%,transparent);
+}
+.daftar li b{display:block;margin-bottom:5px;color:var(--text);font-weight:600}
+
+/* ----- angka kelipatan ----- */
+/* Selisih 10.500 kali lipat adalah temuan paling keras di bagian ini, tapi
+   sebelumnya ia hanya satu kata tebal di tengah kalimat dan terlewat. */
+.rentang-besar{
+  margin:clamp(18px,3vw,30px) 0 clamp(14px,2vw,22px);
+  text-align:center;line-height:.9;
+}
+.rentang-angka{
+  font-family:Fredoka,sans-serif;font-weight:700;
+  font-size:clamp(3.4rem,11vw,6.6rem);
+  background:linear-gradient(160deg,var(--teal-700),color-mix(in srgb,var(--teal-900) 80%,#1C7A5E));
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:var(--teal-900);
+}
+.rentang-kali{
+  font-family:Fredoka,sans-serif;font-weight:600;
+  font-size:clamp(1.6rem,4vw,2.6rem);
+  color:var(--teal-700);margin-left:.08em;
+}
+
+/* Di layar sempit bilah atas hanya memuat merek dan dua tombol, dan tanpa
+   ini "Daftar gratis" pecah jadi dua baris lalu bilahnya ikut menebal. */
+.atas .tombol{white-space:nowrap}
+@media (max-width:480px){
+  .atas-isi{padding:0 12px;gap:8px}
+  .merek-kata{font-size:1.06rem}
+  .merek-tanda{width:26px;height:26px}
+  .atas .tombol-utama{padding:9px 14px;font-size:.88rem}
+  .atas-masuk{font-size:.9rem}
+}
+@media (max-width:400px){
+  /* Lebih sempit lagi, merek cukup tandanya saja dan tombolnya cukup satu
+     kata: tiga benda bertulisan penuh di satu baris selebar 360px membuat
+     bilahnya meluber dan tombolnya mengecil di bawah target sentuh. */
+  .merek-kata{display:none}
+  .sempit-sembunyi{display:none}
+  .atas-isi{padding:0 10px;gap:6px}
+}
+
+/* Merek dan tautan masuk tetap setinggi dan selebar target sentuh walau
+   tulisannya disembunyikan dan yang tersisa cuma tanda selebar 26px. */
+.merek{min-width:44px;justify-content:center}
+.atas-masuk{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:44px;min-height:44px;
 }

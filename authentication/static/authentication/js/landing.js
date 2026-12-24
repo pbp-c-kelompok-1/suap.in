@@ -30,26 +30,53 @@ const cukupLebar = matchMedia('(min-width: 761px)');
   const bentuk = [...wadah.querySelectorAll('.hias-bentuk')].map((el) => ({
     el,
     laju: parseFloat(el.dataset.laju) || 0.2,
-    putar: parseFloat(getComputedStyle(el).getPropertyValue('--p')) || 0,
+    awal: parseFloat(el.style.getPropertyValue('--y')) || 50,
+    lalu: null,
   }));
   if (!bentuk.length) return;
 
-  let menunggu = false;
+  // Jarak aman di atas dan di bawah layar. Bentuk terbesar 64px, jadi 140px
+  // membuat lompatan putarnya terjadi jauh di luar pandangan.
+  const TEPI = 140;
+  let tinggi = innerHeight;
+  let putaran = tinggi + TEPI * 2;
+
+  function ukurUlang() {
+    tinggi = innerHeight;
+    putaran = tinggi + TEPI * 2;
+  }
+
   function gambar() {
     menunggu = false;
     const y = scrollY;
     for (const b of bentuk) {
-      const geser = -y * b.laju;
-      const miring = b.putar + y * b.laju * 0.02;
-      b.el.style.transform =
-        `translate(-50%, calc(-50% + ${geser.toFixed(1)}px)) rotate(${miring.toFixed(2)}deg)`;
+      // Posisi berputar, bukan geseran lurus. Versi sebelumnya memakai
+      // -scrollY * laju begitu saja, jadi di halaman setinggi belasan ribu
+      // piksel semua bentuknya sudah jauh di luar layar sejak section kedua
+      // dan sisa halaman kehilangan latarnya.
+      const dasar = b.awal / 100 * tinggi;
+      let pos = (dasar - y * b.laju + TEPI) % putaran;
+      if (pos < 0) pos += putaran;
+      const geser = pos - TEPI - dasar;
+      // Dibulatkan ke sepersepuluh piksel: menulis nilai yang sama berulang
+      // tetap membuat browser menghitung ulang lapisannya.
+      const bulat = Math.round(geser * 10) / 10;
+      if (bulat !== b.lalu) {
+        b.el.style.setProperty('--geser', bulat + 'px');
+        b.lalu = bulat;
+      }
     }
   }
-  addEventListener('scroll', () => {
+
+  let menunggu = false;
+  function minta() {
     if (menunggu) return;
     menunggu = true;
     requestAnimationFrame(gambar);
-  }, { passive: true });
+  }
+
+  addEventListener('scroll', minta, { passive: true });
+  addEventListener('resize', () => { ukurUlang(); minta(); }, { passive: true });
   gambar();
 })();
 
@@ -126,6 +153,54 @@ const cukupLebar = matchMedia('(min-width: 761px)');
     pindah(kini + (beda < 0 ? 1 : -1), beda < 0 ? 1 : -1);
   });
   seret.addEventListener('pointercancel', () => { mulaiX = null; });
+
+  /* ----- parallax bagian angka -----
+     Bagian ini sebelumnya diam: gulir melewatinya begitu saja dan pergantian
+     piring hanya terjadi kalau tombolnya ditekan. Sekarang bagiannya ditahan
+     di layar, dan gulirlah yang menjalankan pergantiannya sampai keempat
+     piring pernah tampil, baru gulir diteruskan ke bagian berikutnya.
+
+     Panjang tahanannya 92vh per piring. Lebih pendek dari itu, pergantiannya
+     beruntun terlalu cepat untuk sempat dibaca angkanya; lebih panjang, bagian
+     ini terasa menyandera gulir.
+
+     Animasi masuk-keluar kartunya tetap yang sama persis dengan yang dipakai
+     tombol panah, jadi digulir atau ditekan hasilnya satu perilaku, bukan dua.
+
+     Tombol panah tetap hidup selama ditahan. Kalau pengguna menekan panah,
+     gulir berikutnya akan menarik indeksnya kembali ke yang sesuai posisi
+     gulir; itu disengaja, karena posisi gulir adalah keadaan yang terlihat di
+     bilah gulir dan tidak boleh berbohong. */
+  const bagian = document.getElementById('coba');
+  const cukupLebar = matchMedia('(min-width: 761px)');
+  if (bagian && window.gsap && window.ScrollTrigger && !hematGerak.matches && cukupLebar.matches) {
+    gsap.registerPlugin(ScrollTrigger);
+
+    ScrollTrigger.create({
+      trigger: bagian,
+      start: 'center center',
+      end: () => '+=' + Math.round(innerHeight * 0.92 * (kartu.length - 1) + innerHeight * 0.45),
+      pin: true,
+      pinSpacing: true,
+      scrub: 0.5,
+      invalidateOnRefresh: true,
+      onUpdate(diri) {
+        // Indeks dari kemajuan gulir. Dikali jumlah kartu lalu dibatasi, bukan
+        // dibagi rata per kartu: dengan pembagian rata, kartu terakhir hanya
+        // tampil sekejap di ujung dan tidak sempat terbaca.
+        const n = kartu.length;
+        const ke = Math.min(n - 1, Math.max(0, Math.floor(diri.progress * n)));
+        if (ke !== kini) pindah(ke, ke > kini ? 1 : -1);
+
+        // Putaran piring mengikuti laju gulir. Diam di 34 detik per putaran,
+        // dan paling cepat 2,6 detik saat gulirnya kencang. Nilainya diredam
+        // supaya tidak berkedut mengikuti tiap kejadian gulir.
+        const laju = Math.min(2600, Math.abs(diri.getVelocity()));
+        const tempo = 34 - (34 - 2.6) * (laju / 2600);
+        seret.style.setProperty('--tempo-putar', tempo.toFixed(2) + 's');
+      },
+    });
+  }
 })();
 
 /* ========================================================
@@ -582,9 +657,9 @@ async function pasangPanggung() {
      sisanya untuk mengosongkan panggung sebelum bagian berikutnya naik. */
   const TOTAL = 6.3;
 
-  akar.position.y = 0.3;
+  akar.position.y = -0.04;
   grupPiring.position.set(0, 0, 0);
-  grupPiring.scale.setScalar(0.81);
+  grupPiring.scale.setScalar(0.98);
 
   const tl = gsap.timeline({
     scrollTrigger: {
@@ -595,37 +670,37 @@ async function pasangPanggung() {
 
   // Babak 0 ke 1: piring berputar di tempat dan sedikit membesar.
   tl.to(grupPiring.rotation, { z: -0.9, duration: 1, ease: 'none' }, 0)
-    .to(grupPiring.scale, { x: 0.92, y: 0.92, z: 0.92, duration: 1, ease: 'power1.inOut' }, 0)
-    .to(akar.position, { y: 0.52, duration: 1, ease: 'power1.inOut' }, 0);
+    .to(grupPiring.scale, { x: 1.1, y: 1.1, z: 1.1, duration: 1, ease: 'power1.inOut' }, 0)
+    .to(akar.position, { y: 0.12, duration: 1, ease: 'power1.inOut' }, 0);
 
   // Babak 1 ke 2: piring mundur ke kiri-belakang, ponsel naik dari bawah
   // bingkai sambil berputar tegak dan berhenti di depan piring.
   tl.to(grupPiring.rotation, { z: -2.2, duration: 1.1, ease: 'none' }, 1)
-    .to(grupPiring.position, { x: -0.78, y: 0.22, z: -2.35, duration: 1.1, ease: 'power2.inOut' }, 1)
-    .to(grupPiring.scale, { x: 0.62, y: 0.62, z: 0.62, duration: 1.1, ease: 'power2.inOut' }, 1);
+    .to(grupPiring.position, { x: -1.2, y: 0.18, z: -2.35, duration: 1.1, ease: 'power2.inOut' }, 1)
+    .to(grupPiring.scale, { x: 0.86, y: 0.86, z: 0.86, duration: 1.1, ease: 'power2.inOut' }, 1);
 
   tl.add(() => { ponselLuar.visible = true; }, 1.02);
   tl.fromTo(ponselLuar.position,
     { x: 1.4, y: -3.3, z: 1.1 },
-    { x: 0.62, y: -0.14, z: 1.62, duration: 1.05, ease: 'power2.out' }, 1.05);
+    { x: 1.05, y: -0.12, z: 1.62, duration: 1.05, ease: 'power2.out' }, 1.05);
   tl.fromTo(ponselLuar.rotation,
     { x: 0.5, y: -0.95, z: 0.42 },
     { x: 0.05, y: -0.34, z: 0.02, duration: 1.05, ease: 'power2.out' }, 1.05);
 
   // Babak 2 ke 3: tiap lauk terbang keluar dari piring.
   const tujuanLabel = [
-    { x: -2.25, y: 0.3 }, { x: -2.35, y: -0.72 }, { x: -2.1, y: -1.6 },
+    { x: -2.62, y: 0.42 }, { x: -2.72, y: -0.62 }, { x: -2.48, y: -1.62 },
   ];
   label.forEach((s, i) => {
     const t = tujuanLabel[i] || tujuanLabel[0];
     tl.fromTo(s.position,
-      { x: -1.05, y: 0.22, z: -2.0 },
+      { x: -1.45, y: 0.18, z: -2.0 },
       { x: t.x, y: t.y, z: 0.8, duration: 0.6, ease: 'back.out(1.5)' }, 2.95 + i * 0.16)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.95 + i * 0.16);
   });
 
   // Babak 3 ke 4: ponsel maju sedikit sambil hasilnya muncul.
-  tl.to(ponselLuar.position, { x: 0.5, z: 2.0, duration: 0.9, ease: 'power2.inOut' }, 3.95)
+  tl.to(ponselLuar.position, { x: 1.02, z: 2.0, duration: 0.9, ease: 'power2.inOut' }, 3.95)
     .to(ponselLuar.rotation, { y: -0.12, duration: 0.9, ease: 'power2.inOut' }, 3.95);
 
   // Label menepi supaya tidak menumpuk dengan keping XP.
@@ -638,32 +713,51 @@ async function pasangPanggung() {
   // (jarak kamera - z) * tan(21 derajat), dikurangi tinggi akar dan setengah
   // tinggi kepingnya sendiri.
   const jalurKeping = [
-    { x: -1.6, y: 0.2, z: 2.4 }, { x: 1.55, y: 0.34, z: 2.1 },
-    { x: -1.35, y: -1.0, z: 2.6 }, { x: 1.62, y: -0.78, z: 1.9 },
-    { x: -0.85, y: 0.62, z: 2.8 }, { x: -0.3, y: -1.15, z: 2.2 },
+    { x: -1.78, y: 0.34, z: 2.4 }, { x: 1.9, y: 0.46, z: 2.1 },
+    { x: -1.62, y: -0.86, z: 2.6 }, { x: 1.86, y: -0.7, z: 1.9 },
+    { x: -1.05, y: 0.92, z: 2.8 }, { x: 0.15, y: 1.02, z: 2.2 },
   ];
   keping.forEach((s, i) => {
     const j = jalurKeping[i % jalurKeping.length];
     tl.fromTo(s.position,
-      { x: 0.55, y: -0.05, z: 1.6 },
+      { x: 1.02, y: -0.05, z: 1.6 },
       { x: j.x, y: j.y, z: j.z, duration: 0.55, ease: 'power1.out' }, 5.0 + i * 0.05)
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: 0.22 }, 5.0 + i * 0.05)
       .to(s.material, { opacity: 0, duration: 0.3 }, 5.46 + i * 0.05);
   });
 
-  /* Pengosongan panggung.
-     Sebelumnya piring dan ponsel berhenti di tengah agak ke kiri, lalu
-     bagian berikutnya naik menutupi keduanya. Yang terbaca: dua benda
-     tertinggal di tengah layar tanpa alasan. Sekarang keduanya berpisah dan
-     keluar bingkai lebih dulu, jadi bagian berikutnya datang ke panggung
-     yang memang sudah kosong. */
-  tl.to(ponselLuar.position, { x: 4.3, y: -2.8, z: 0.4, duration: 0.55, ease: 'power2.in' }, 5.75)
-    .to(ponselLuar.rotation, { y: -0.95, z: -0.3, duration: 0.55, ease: 'power2.in' }, 5.75)
-    .to(ponselLuar.scale, { x: 0.5, y: 0.5, z: 0.5, duration: 0.55, ease: 'power2.in' }, 5.75)
-    .to(grupPiring.position, { x: -3.2, y: 2.1, z: -4.2, duration: 0.55, ease: 'power2.in' }, 5.78)
-    .to(grupPiring.rotation, { z: -3.4, duration: 0.55, ease: 'none' }, 5.78)
-    .to(bahanPiring, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 5.85)
-    .to(bayang.material, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 5.85);
+  /* Penutup adegan: piring menyerbu lensa sampai menutup layar.
+
+     Dua versi sebelumnya salah dengan cara yang berlawanan. Yang pertama
+     meninggalkan piring dan ponsel diam di tengah lalu bagian berikutnya naik
+     menutupi keduanya. Yang kedua membuang keduanya keluar bingkai, dan
+     layarnya jadi kosong melompong beberapa ratus piksel sebelum bagian
+     berikutnya datang.
+
+     Sekarang ponselnya saja yang pergi, tugasnya memang sudah selesai, dan
+     piringnya maju ke arah kamera sampai lingkarannya lebih besar daripada
+     diagonal bingkai. Jadi di detik bagian berikutnya mulai naik, layarnya
+     penuh piring, bukan ruang kosong.
+
+     Ukurannya dihitung, bukan dikira: pada z 4,6 setengah tinggi bingkai
+     adalah (6 - 4,6) x tan 21 derajat = 0,54, setengah lebarnya 0,80 pada
+     rasio 1,49, jadi setengah diagonalnya 0,96. Jari-jari piring 1,45 kali
+     skala, maka skala 0,67 sudah cukup menutup. Dipakai 3,2 supaya tetap
+     menutup di layar yang jauh lebih lebar sekalipun. */
+  tl.to(ponselLuar.position, { x: 4.6, y: -1.6, z: 0.4, duration: 0.5, ease: 'power2.in' }, 5.62)
+    .to(ponselLuar.rotation, { y: -1.1, z: -0.34, duration: 0.5, ease: 'power2.in' }, 5.62)
+    .to(ponselLuar.scale, { x: 0.52, y: 0.52, z: 0.52, duration: 0.5, ease: 'power2.in' }, 5.62);
+
+  tl.to(grupPiring.position, { x: 0, y: 0, z: 4.6, duration: 0.5, ease: 'power2.in' }, 5.68)
+    .to(grupPiring.scale, { x: 2.2, y: 2.2, z: 2.2, duration: 0.5, ease: 'power2.in' }, 5.68)
+    // Bayangannya dipadamkan: pada jarak sedekat itu ia jadi bidang gelap
+    // selebar layar di belakang piringnya.
+    .to(bayang.material, { opacity: 0, duration: 0.3, ease: 'power2.in' }, 5.68);
+
+  // Setelah menutup, piringnya larut ke warna halaman. Teksturnya 640 piksel,
+  // dan selebar layar ia jadi bubur. Menutup lalu larut berarti layarnya tidak
+  // pernah kosong, tapi juga tidak pernah berhenti di gambar yang pecah.
+  tl.to(bahanPiring, { opacity: 0, duration: 0.24, ease: 'power1.inOut' }, 6.06);
 
   // Takarir ikut garis waktu yang sama, bukan pemicu sendiri-sendiri.
   // Dengan pemicu terpisah, start-nya diukur terhadap layar, bukan terhadap
@@ -673,9 +767,14 @@ async function pasangPanggung() {
   // digulir: ia bagian dari layar pembuka, bukan babak yang datang kemudian.
   gsap.set(babak[0], { opacity: 1, y: 0 });
   babak.forEach((b, i) => {
+    // Serah-terima pas bertemu, tidak bertindih dan tidak menyisakan jeda.
+    // Takarir i-1 mulai pergi di (i-1)+0,80 selama 0,18 dan habis tepat di
+    // i-0,02, saat takarir i mulai datang. Dengan angka sebelumnya (pergi di
+    // i+0,88 selama 0,22) keduanya terbaca bersamaan selama 0,12 satuan, dan
+    // di layar itu dua judul bertumpuk.
     if (i > 0) tl.to(b, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, i - 0.02);
-    const keluar = i === babak.length - 1 ? 5.8 : i + 0.88;
-    tl.to(b, { opacity: 0, y: -24, duration: 0.22, ease: 'power2.in' }, keluar);
+    const keluar = i === babak.length - 1 ? 5.72 : i + 0.80;
+    tl.to(b, { opacity: 0, y: -24, duration: 0.18, ease: 'power2.in' }, keluar);
   });
 
   const petunjuk = document.getElementById('petunjuk');

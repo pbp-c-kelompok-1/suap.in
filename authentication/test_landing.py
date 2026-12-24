@@ -118,3 +118,69 @@ class SaranPiringTests(TestCase):
                 self.assertIn('nama', baris)
                 self.assertIn('gram', baris)
                 self.assertGreater(baris['gram'], 0)
+
+
+class LogoSatuSumberTests(TestCase):
+    """Logo digambar dari satu partial, bukan disalin ke tiap tempat pakai.
+
+    Sebelumnya ada tiga versi berbeda di satu halaman: bilah atas memakai
+    huruf i biasa, hero memakai SVG dengan koordinat x dipatok ke lebar
+    "Suap." dalam Fredoka, dan kaki halaman hanya memakai tandanya. Koordinat
+    yang dipatok itu yang membuat sendoknya terlepas dan muncul celah panjang
+    sebelum huruf n begitu fontnya belum termuat.
+    """
+
+    def setUp(self):
+        self.url = reverse('gamification:dashboard')
+
+    def test_tidak_ada_lagi_wordmark_svg_berkoordinat(self):
+        isi = self.client.get(self.url).content.decode()
+        self.assertNotIn('sambut-logo', isi)
+        self.assertNotIn('sambut-kata">Suap.', isi)
+
+    def test_wordmark_muncul_tiga_kali(self):
+        """Bilah atas, hero, dan kaki halaman."""
+        isi = self.client.get(self.url).content.decode()
+        self.assertEqual(isi.count('class="kata '), 3)
+
+    def test_tanda_dipakai_dua_kali(self):
+        isi = self.client.get(self.url).content.decode()
+        self.assertEqual(isi.count('class="tanda '), 2)
+
+
+class BilahAtasTests(TestCase):
+    """Bilah atas menyesuaikan keadaan pengguna."""
+
+    def setUp(self):
+        self.url = reverse('gamification:dashboard')
+
+    def test_tamu_ditawari_masuk_dan_daftar(self):
+        isi = self.client.get(self.url).content.decode()
+        self.assertIn(reverse('authentication:login'), isi)
+        self.assertIn(reverse('authentication:register'), isi)
+
+    def test_tautan_masuk_benar_ke_halaman_login(self):
+        """Tombolnya mengarah ke halaman login, bukan ke dasbor."""
+        isi = self.client.get(self.url).content.decode()
+        self.assertIn('class="atas-masuk" href="%s"' % reverse('authentication:login'), isi)
+        respons = self.client.get(reverse('authentication:login'))
+        self.assertEqual(respons.status_code, 200)
+        self.assertTemplateUsed(respons, 'authentication/login.html')
+
+
+class IkonModulTests(TestCase):
+    """Tiap modul punya ikon, dipilih dari nama app Django-nya.
+
+    Dipilih dari nama app, bukan dari urutan, supaya ikon dan modul tidak bisa
+    jadi berpasangan salah diam-diam kalau daftarnya diubah urutannya.
+    """
+
+    fixtures = ['foods.json']
+
+    def test_tiap_modul_punya_ikon(self):
+        from authentication.views import _MODUL
+
+        isi = self.client.get(reverse('gamification:dashboard')).content.decode()
+        self.assertEqual(isi.count('class="ikon"'), len(_MODUL))
+        for m in _MODUL:
+            self.assertIn('>%s/</code>' % m['app'], isi)
