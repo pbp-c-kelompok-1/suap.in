@@ -16,6 +16,7 @@ from .serializers import FoodItemSerializer, FoodLogSerializer, CarbonBudgetSeri
 from .services import (
     find_food_item,
     calculate_carbon_analogy,
+    compress_for_scan,
     detect_food_from_image,
     get_carbon_status,
     match_food_items_to_db,
@@ -109,7 +110,10 @@ def api_scan_image(request):
 
         image_stream = io.BytesIO(raw_bytes)
 
-    result, raw_response = detect_food_from_image(image_stream, content_type)
+    # Sama seperti alur web: kecilkan dulu supaya foto 5 MB dari HP tidak
+    # ditahan utuh di memori container.
+    compressed, content_type = compress_for_scan(image_stream)
+    result, raw_response = detect_food_from_image(io.BytesIO(compressed), content_type)
     if not isinstance(result, dict) or 'detected_items' not in result:
         return Response({
             'status': False,

@@ -1,6 +1,8 @@
 from pathlib import Path
 import os
 from urllib.parse import parse_qs, unquote, urlparse
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,7 +11,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-key-change-in-production')
 
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+_PLACEHOLDER_SECRET_KEYS = {
+    'your-secret-key-here',
+    'django-insecure-dev-key-change-in-production',
+    '',
+}
+
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
 ALLOWED_HOSTS = [
     'localhost',
@@ -77,6 +85,13 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'suap_in.wsgi.application'
 
+# Endpoint pooler Neon memakai PgBouncer transaction pooling, dan di mode itu
+# server-side cursor milik Django tidak bertahan antar statement. Tanpa ini,
+# merender form dengan ModelChoiceField bisa gagal dengan
+# psycopg2.errors.InvalidCursorName.
+_PG_BASE_OPTIONS = {'DISABLE_SERVER_SIDE_CURSORS': True}
+_CONN_MAX_AGE = int(os.environ.get('CONN_MAX_AGE', '0'))
+
 _database_url = os.environ.get('DATABASE_URL', '').strip()
 if _database_url:
     _parsed = urlparse(_database_url)
@@ -97,6 +112,8 @@ if _database_url:
             'PASSWORD': unquote(_parsed.password or ''),
             'HOST': _parsed.hostname or 'localhost',
             'PORT': str(_parsed.port or 5432),
+            'CONN_MAX_AGE': _CONN_MAX_AGE,
+            **_PG_BASE_OPTIONS,
             **({'OPTIONS': _pg_options} if _pg_options else {}),
         }
     }
@@ -118,6 +135,8 @@ elif os.environ.get('DB_HOST'):
             'PASSWORD': os.environ.get('DB_PASSWORD', ''),
             'HOST': _db_host,
             'PORT': os.environ.get('DB_PORT', '5432'),
+            'CONN_MAX_AGE': _CONN_MAX_AGE,
+            **_PG_BASE_OPTIONS,
             'OPTIONS': _pg_options,
         }
     }
@@ -144,8 +163,20 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
-WHITENOISE_USE_FINDERS = True
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
+
+# Finders hanya dipakai saat pengembangan. Di produksi berkas sudah dikumpulkan
+# ke STATIC_ROOT, dan membiarkan finders aktif berarti whitenoise memindai
+# direktori app tiap permintaan.
+WHITENOISE_USE_FINDERS = DEBUG
+WHITENOISE_AUTOREFRESH = DEBUG
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -155,6 +186,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/auth/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+if not DEBUG and SECRET_KEY in _PLACEHOLDER_SECRET_KEYS:
+    raise ImproperlyConfigured(
+        'SECRET_KEY masih memakai nilai contoh. Isi variabel SECRET_KEY dengan '
+        'kunci acak sebelum menjalankan dengan DEBUG=False.'
+    )
 
 GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
 

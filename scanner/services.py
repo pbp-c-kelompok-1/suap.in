@@ -1,9 +1,42 @@
 import base64
+import io
 import json
 import re
+
 from groq import Groq
+from PIL import Image
 from django.conf import settings
 from .models import FoodItem
+
+# Foto dari kamera HP bisa 3-8 MB dan 4000 px. Dikirim apa adanya ke model AI,
+# satu request menahan file asli plus salinan base64-nya (1,33x) sekaligus di
+# memori. Container PWS hanya punya 244 MiB, jadi foto dikecilkan dulu. 1024 px
+# sudah lebih dari cukup untuk mengenali makanan di piring.
+MAX_SCAN_SIDE = 1024
+SCAN_JPEG_QUALITY = 80
+
+
+def compress_for_scan(image_file):
+    """Kecilkan foto. Return (bytes JPEG, content type).
+
+    Dipanggil sebelum foto dikirim ke model AI dan sebelum disimpan, supaya
+    hanya versi kecil yang pernah berada di memori maupun di database.
+    """
+    image_file.seek(0)
+    raw = image_file.read()
+    try:
+        image = Image.open(io.BytesIO(raw))
+        # JPEG tidak punya channel transparan, jadi PNG/WebP dikonversi dulu.
+        image = image.convert('RGB')
+        # thumbnail() menjaga rasio dan tidak pernah memperbesar foto kecil.
+        image.thumbnail((MAX_SCAN_SIDE, MAX_SCAN_SIDE))
+        out = io.BytesIO()
+        image.save(out, format='JPEG', quality=SCAN_JPEG_QUALITY, optimize=True)
+        return out.getvalue(), 'image/jpeg'
+    except Exception:
+        # Berkas rusak atau bukan gambar: biarkan pemanggil yang menolaknya,
+        # jangan menggagalkan scan di sini.
+        return raw, 'image/jpeg'
 
 
 def encode_image_to_base64(image_file):
