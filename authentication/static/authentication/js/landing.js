@@ -368,10 +368,24 @@ async function pasangPanggung() {
      kameranya paling jauh dan ruang tegaknya justru paling lega relatif
      terhadap lebarnya; piring dan ponselnya boleh lebih besar di sana
      daripada di tablet, yang bingkainya lebih persegi. */
+  /* pY dan hY di layar tegak diangkat supaya piringnya berhenti di atas
+     takarir, bukan di belakangnya.
+
+     Terukur sebelumnya di 390x844: tepi bawah piring jatuh di y=647
+     sedangkan takarirnya mulai di y=626, jadi nomor babaknya duduk persis di
+     atas foto. Di 768x1024 jaraknya lebih buruk lagi, 870 lawan 838.
+
+     Keduanya tidak bisa digeser dengan satu angka yang sama. Piring di z -1
+     dan ponsel di z 1,15 berbeda jaraknya ke kamera, jadi pergeseran dunia
+     yang sama memindahkan ponselnya lebih jauh di layar. Perbandingannya
+     jarak-ke-kamera masing-masing, dan angka di bawah ini hasil
+     menyelesaikan itu untuk sisa 26 piksel di atas takarir:
+     piring bawah jadi 600 di ponsel dan 812 di tablet, sementara ujung atas
+     ponselnya masih 110 dan 35 piksel di bawah bilah. */
   const A = sempit
-    ? { pZ: -1.0, pSkala: 0.88, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.84 }
+    ? { pZ: -1.0, pSkala: 0.88, pY: -0.30, hZ: 1.15, hY: 0.79, hSkala: 0.84 }
     : tegak
-    ? { pZ: -1.0, pSkala: 0.80, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.78 }
+    ? { pZ: -1.0, pSkala: 0.80, pY: -0.41, hZ: 1.15, hY: 0.67, hSkala: 0.78 }
     : { pZ: -1.9, pSkala: 1.02, pY: -1.05, hZ: 2.25, hY: 0.29, hSkala: 0.84 };
   ponselLuarSkala = A.hSkala;
 
@@ -1048,3 +1062,43 @@ if (document.readyState === 'loading') {
 } else {
   pasangPanggung();
 }
+
+
+/* Bilah atas menyingkir saat menggulir turun, kembali saat menggulir naik.
+
+   Bilahnya mengambang di atas isi halaman, jadi apa pun yang lewat di
+   belakangnya tertutup. Di section "Semua ini sudah ada angkanya" itu terasa:
+   jarak judulnya ke bilah cuma 10 piksel saat section itu pas di atas, jadi
+   menggulir sedikit saja sudah menyembunyikan judulnya, dan yang tersisa di
+   layar cuma paragraf yang terpenggal.
+
+   Menambah padding section tidak menyelesaikannya, karena masalahnya bukan di
+   satu posisi melainkan di sepanjang guliran. Yang menyelesaikan adalah
+   bilahnya tidak ada di sana saat pengguna sedang membaca ke bawah.
+
+   Ambang 10 piksel menyaring guncangan kecil, dan di bawah 140 piksel
+   bilahnya selalu ada supaya bagian atas halaman tidak pernah kehilangan
+   tombol masuk dan daftar. */
+(function bilahMenyingkir() {
+  const bilah = document.querySelector('.atas');
+  if (!bilah) return;
+  const AMBANG = 10;
+  const SELALU_TAMPAK = 140;
+  let terakhir = scrollY;
+  let menunggu = false;
+
+  function periksa() {
+    menunggu = false;
+    const y = scrollY;
+    const beda = y - terakhir;
+    if (Math.abs(beda) < AMBANG) return;
+    terakhir = y;
+    bilah.classList.toggle('atas-pergi', beda > 0 && y > SELALU_TAMPAK);
+  }
+
+  addEventListener('scroll', () => {
+    if (menunggu) return;
+    menunggu = true;
+    requestAnimationFrame(periksa);
+  }, { passive: true });
+})();

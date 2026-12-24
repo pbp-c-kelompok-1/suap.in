@@ -411,3 +411,67 @@ class TakarirTidakSamarTests(TestCase):
         # Fade yang panjang memperlebar pita samar; ini batas atasnya.
         self.assertLessEqual(pergi, 0.08)
         self.assertLessEqual(datang, 0.10)
+
+
+class BilahMenyingkirTests(TestCase):
+    """Bilah atas menyingkir saat menggulir turun.
+
+    Bilahnya mengambang di atas isi halaman. Di section "Semua ini sudah ada
+    angkanya" jarak judul ke bilah cuma 10 piksel saat section itu pas di
+    atas, jadi menggulir sedikit saja sudah menyembunyikan judulnya.
+    """
+
+    def test_kelas_ada_di_js_dan_css(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        css = (BASIS / 'authentication' / 'static' / 'authentication'
+               / 'css' / 'landing.css').read_text()
+        self.assertIn("classList.toggle('atas-pergi'", js)
+        self.assertIn('.atas.atas-pergi{', css)
+
+    def test_selalu_tampak_di_bagian_atas(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        self.assertIn('SELALU_TAMPAK', js)
+
+    def test_gerak_hemat_tetap_menyingkirkan_bilah(self):
+        """Yang dimatikan transisinya, bukan menyingkirnya."""
+        css = (BASIS / 'authentication' / 'static' / 'authentication'
+               / 'css' / 'landing.css').read_text()
+        # Ada lebih dari satu blok prefers-reduced-motion di berkas ini, jadi
+        # yang dicari blok yang menyebut .atas, bukan yang pertama ketemu.
+        cocok = re.search(
+            r'@media \(prefers-reduced-motion:reduce\)\{\s*\.atas\{([^}]*)\}', css)
+        self.assertIsNotNone(cocok, 'blok gerak hemat untuk .atas tidak ada')
+        self.assertIn('transition:none', cocok.group(1))
+        self.assertNotIn('atas-pergi', cocok.group(1))
+
+    def test_latar_bilah_cukup_pekat(self):
+        """Terlalu tembus, dan teks yang lewat di belakangnya ikut terbaca."""
+        css = (BASIS / 'authentication' / 'static' / 'authentication'
+               / 'css' / 'landing.css').read_text()
+        blok = css.split('.atas{')[1][:400]
+        cocok = re.search(r'background:color-mix\(in srgb,var\(--surface\) (\d+)%', blok)
+        self.assertIsNotNone(cocok)
+        self.assertGreaterEqual(int(cocok.group(1)), 92)
+
+
+class PanggungTidakMenindihTakarirTests(TestCase):
+    """Di layar tegak piringnya berhenti di atas takarir, bukan di belakangnya.
+
+    Terukur sebelumnya di 390x844 tepi bawah piring jatuh di y=647 sedangkan
+    takarirnya mulai di y=626. Piring dan ponsel beda jaraknya ke kamera, jadi
+    keduanya tidak bisa diangkat dengan satu angka yang sama.
+    """
+
+    def test_layar_tegak_mengangkat_piring_dan_ponsel(self):
+        js = (BASIS / 'authentication' / 'static' / 'authentication'
+              / 'js' / 'landing.js').read_text()
+        blok = js.split('const A = sempit')[1][:320]
+        tegak = re.findall(r'pY: (-?[\d.]+)', blok)
+        hy = re.findall(r'hY: (-?[\d.]+)', blok)
+        self.assertEqual(len(tegak), 3, 'harus tetap tiga susunan')
+        # Dua susunan tegak pertama diangkat; susunan layar lebar tidak.
+        self.assertGreater(float(tegak[0]), -0.6, 'ponsel: piring belum diangkat')
+        self.assertGreater(float(tegak[1]), -0.6, 'tablet: piring belum diangkat')
+        self.assertGreater(float(hy[0]), float(hy[2]), 'ponsel: hY harus di atas layar lebar')
