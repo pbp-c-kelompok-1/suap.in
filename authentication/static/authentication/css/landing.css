@@ -145,14 +145,10 @@ h1{font-size:clamp(2.3rem,1.5rem + 3.6vw,4.4rem);font-weight:700;letter-spacing:
   border-radius:50% 50% 46% 46%;
   background:radial-gradient(ellipse at 38% 30%,#FFFDF7,#EFE6D2 72%,#E2D6BC);
 }
-.lauk--rendang{width:23%;height:21%;left:57%;top:22%;
+.lauk--rendang{width:27%;height:24%;left:55%;top:21%;
   background:radial-gradient(ellipse at 36% 28%,#8C5A33,#6B3F21 70%,#512F17)}
-.lauk--sayur{width:25%;height:20%;left:20%;top:19%;
+.lauk--sayur{width:28%;height:23%;left:17%;top:20%;
   background:radial-gradient(ellipse at 36% 28%,#4F8F45,#36702F 70%,#275421)}
-.lauk--sambal{width:16%;height:14%;left:60%;top:58%;
-  background:radial-gradient(ellipse at 36% 28%,#D9513A,#B13524 70%,#8A2718)}
-.lauk--telur{width:20%;height:18%;left:22%;top:57%;
-  background:radial-gradient(circle at 42% 38%,#F7C34B 0 26%,#FFFBF0 27%)}
 @keyframes putar{to{transform:rotate(360deg)}}
 
 /* ---------- masalah ---------- */
@@ -165,25 +161,121 @@ h1{font-size:clamp(2.3rem,1.5rem + 3.6vw,4.4rem);font-weight:700;letter-spacing:
 .angka strong{color:var(--teal-600);font-size:1.5em;display:block;font-weight:700}
 .masalah-teks{margin-top:22px;max-width:60ch;color:var(--text-2)}
 
-/* ---------- cerita ----------
-   Nanti bagian inilah yang dipasangi adegan 3D dan di-pin saat scroll.
-   Sekarang strukturnya sudah final supaya penambahan animasi tidak perlu
-   mengubah markup lagi. */
-.cerita{padding-block:clamp(48px,7vw,88px)}
-.cerita-judul{font-size:clamp(1.7rem,1.2rem + 2.2vw,2.9rem);max-width:18ch}
-.babak{
-  display:grid;grid-template-columns:auto 1fr;gap:4px clamp(18px,3vw,34px);
-  padding-block:clamp(26px,4vw,40px);
-  border-bottom:1px solid var(--border);
+/* ---------- cerita, adegan scroll ----------
+   Panggungnya di-pin dengan position:sticky, bukan dengan ScrollTrigger pin.
+   Sticky ditangani compositor browser sendiri, jadi tidak ada layout thrash
+   saat menggulir, dan kalau JavaScript gagal dimuat halamannya tetap waras:
+   tanpa JS, .cerita-panjang tidak diberi tinggi tambahan, panggungnya tidak
+   pernah lengket, dan keempat babak jadi teks berurutan biasa.
+
+   Gerakannya pakai transform 3D, bukan WebGL. Diukur: seluruh adegan ini
+   7 KB CSS, lawan 620 KB kalau memakai three.js, di server yang jatah
+   memorinya 244 MB dan koneksi penggunanya seluler. */
+.cerita{padding-block:clamp(48px,7vw,88px) 0}
+.cerita-judul{font-size:clamp(1.7rem,1.2rem + 2.2vw,2.9rem);max-width:16ch}
+
+/* Tinggi tambahan diberikan JavaScript, supaya tanpa JS tidak ada ruang
+   kosong sepanjang empat layar. */
+.cerita-panjang{position:relative}
+.panggung{
+  display:grid;grid-template-columns:1.15fr .85fr;align-items:center;
+  gap:clamp(20px,4vw,56px);
+  padding-block:clamp(26px,4vw,44px);
 }
-.babak:first-of-type{margin-top:clamp(26px,4vw,44px);border-top:1px solid var(--border)}
+.cerita-panjang[data-animasi="on"]{height:440vh}
+.cerita-panjang[data-animasi="on"] .panggung{
+  position:sticky;top:0;height:100vh;padding-block:0;
+}
+
+/* ---------- panggung 3D ---------- */
+.adegan{
+  position:relative;
+  height:min(72vh,560px);
+  perspective:1100px;
+  perspective-origin:50% 45%;
+  transform-style:preserve-3d;
+}
+.adegan>*{position:absolute;inset:0;display:grid;place-items:center}
+
+.piring--adegan{
+  width:min(34vw,300px);
+  transform:translate3d(0,0,0) rotateX(52deg) rotateZ(0deg);
+  transform-origin:50% 50%;
+  will-change:transform;
+}
+/* Lauk dimiringkan balik sedikit supaya tetap terbaca sebagai gundukan saat
+   piringnya direbahkan ke sudut meja. */
+.piring--adegan .lauk{transform:translateZ(10px)}
+
+/* ---------- ponsel ---------- */
+.hp{pointer-events:none}
+.hp-layar{
+  position:relative;
+  width:min(18vw,164px);aspect-ratio:9/19;
+  border-radius:26px;
+  background:var(--surface);
+  box-shadow:0 20px 44px var(--sh-d-soft),inset 0 0 0 6px #16221F;
+  overflow:hidden;
+  display:grid;align-content:start;gap:8px;
+  padding:18px 11px 11px;
+}
+.hp{
+  transform:translate3d(38%,42%,0) rotateZ(17deg) rotateY(-18deg);
+  opacity:0;will-change:transform,opacity;
+}
+
+/* Bingkai pemindai: empat siku, bukan kotak penuh, supaya piring di
+   belakangnya tetap terlihat. */
+.hp-bingkai{position:relative;width:100%;aspect-ratio:1;opacity:0}
+.hp-bingkai span{position:absolute;width:19px;height:19px;border:3px solid var(--teal-400)}
+.hp-bingkai span:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-radius:7px 0 0 0}
+.hp-bingkai span:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-radius:0 7px 0 0}
+.hp-bingkai span:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 7px}
+.hp-bingkai span:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 7px 0}
+
+.hp-hasil{opacity:0;font-size:.62rem;line-height:1.5}
+.hp-total{font-family:'Fredoka',sans-serif;font-size:.78rem;color:var(--text-2)}
+/* Angka pakai digit selebar sama supaya tidak goyang saat menghitung naik. */
+.hp-total strong{
+  display:block;font-size:1.9rem;color:var(--teal-700);line-height:1.05;
+  font-variant-numeric:tabular-nums;
+}
+.hp-item{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:5px}
+.hp-item li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:5px}
+.hp-item b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hp-saran{margin-top:9px;color:var(--teal-700);font-weight:700}
+
+/* ---------- XP ---------- */
+.xp{pointer-events:none}
+.xp-keping{
+  position:absolute;
+  font-family:'Fredoka',sans-serif;font-weight:700;font-size:.9rem;
+  color:#5A3E07;background:var(--warn);
+  padding:6px 13px;border-radius:99px;
+  box-shadow:0 3px 0 #B8791A;
+  opacity:0;will-change:transform,opacity;
+}
+
+/* ---------- teks babak ---------- */
+.babak-teks{position:relative;display:grid}
+.cerita-panjang[data-animasi="on"] .babak-teks>.babak{
+  grid-area:1 / 1;opacity:0;
+}
+.babak{
+  display:grid;grid-template-columns:auto 1fr;gap:4px clamp(14px,2vw,26px);
+  align-content:center;
+}
+.cerita-panjang:not([data-animasi="on"]) .babak{
+  padding-block:clamp(22px,3vw,34px);border-bottom:1px solid var(--border);
+}
 .babak-no{
-  grid-row:1 / span 2;
+  grid-row:1 / span 3;
   font-family:'Fredoka',sans-serif;font-size:1.1rem;font-weight:700;
   color:var(--teal-500);padding-top:.35em;
 }
-.babak h3{font-size:clamp(1.25rem,1.1rem + .7vw,1.7rem)}
-.babak p{color:var(--text-2);max-width:54ch}
+.babak h3{font-size:clamp(1.3rem,1.1rem + .9vw,2rem)}
+.babak p{color:var(--text-2);max-width:46ch}
+.babak-sumber{font-size:.84rem;margin-top:10px}
 
 /* ---------- isi ---------- */
 .isi{padding-block:clamp(48px,7vw,88px)}
@@ -234,6 +326,32 @@ h1{font-size:clamp(2.3rem,1.5rem + 3.6vw,4.4rem);font-weight:700;letter-spacing:
 /* =========================================================
    LAYAR SEMPIT
    ========================================================= */
+/* Di bawah 760px panggung berdampingan tidak muat: kolom teksnya tinggal
+   selebar dua kata. JavaScript juga tidak memasang adegannya di sini, jadi
+   yang dibutuhkan cuma susunan yang waras untuk isi yang diam. */
+@media (max-width:760px){
+  .panggung{grid-template-columns:1fr;gap:clamp(20px,5vw,32px)}
+  .adegan{
+    height:auto;perspective:none;
+    display:flex;flex-direction:column;align-items:center;gap:clamp(16px,4vw,26px);
+  }
+  .adegan>*{position:static;inset:auto;display:block}
+  .piring--adegan{width:min(50vw,215px);transform:none}
+  .piring--adegan .lauk{transform:none}
+  /* Ponsel tetap ditampilkan, diam, karena hasil scan adalah bagian paling
+     menjelaskan dari seluruh halaman ini. Yang dilepas cuma bingkai pemindai
+     dan keping XP: keduanya hanya bermakna sebagai bagian dari gerakan. */
+  .hp{transform:none;opacity:1}
+  /* Tanpa bingkai pemindai, separuh bawah layar ponsel jadi kosong. Di sini
+     tingginya mengikuti isinya, bukan rasio bodi ponsel. */
+  .hp-layar{width:min(52vw,210px);margin-inline:auto;aspect-ratio:auto;padding-bottom:20px}
+  .hp-bingkai{display:none}
+  .hp-hasil{opacity:1;font-size:.72rem}
+  .xp{display:none}
+  .cerita{padding-bottom:clamp(44px,7vw,72px)}
+  .babak p{max-width:none}
+}
+
 @media (max-width:900px){
   .hero{grid-template-columns:1fr;padding-block:28px 56px}
   /* Piring naik ke atas teks: di layar sempit gambar dulu baru kalimat

@@ -19,7 +19,7 @@
 
 <header class="atas">
   <a class="merek" href="/">
-    <img src="{% static 'images/logo.png' %}" alt="" width="40" height="40">
+    <img src="{% static 'images/logo-128.png' %}" alt="" width="40" height="40">
     <b>Suap.in</b>
   </a>
   <nav class="atas-nav" aria-label="Navigasi utama">
@@ -52,8 +52,6 @@
           <span class="lauk lauk--nasi"></span>
           <span class="lauk lauk--rendang"></span>
           <span class="lauk lauk--sayur"></span>
-          <span class="lauk lauk--sambal"></span>
-          <span class="lauk lauk--telur"></span>
         </div>
       </div>
     </div>
@@ -69,32 +67,81 @@
     </p>
   </section>
 
+  <!-- Adegan scroll. Markup ini tetap terbaca utuh tanpa JavaScript:
+       tanpa JS, .cerita-panjang tidak dapat tinggi tambahan, panggungnya
+       tidak di-pin, dan keempat babak tampil berurutan sebagai teks biasa. -->
   <section class="cerita" id="cara">
-    <h2 class="cerita-judul">Empat detik, dari piring ke catatan.</h2>
+    <h2 class="cerita-judul">Satu foto, dan selesai.</h2>
 
-    <article class="babak" id="babak-1">
-      <p class="babak-no">01</p>
-      <h3>Makananmu, apa adanya</h3>
-      <p>Nasi padang, mie ayam, soto. Tidak perlu memilah per bahan, tidak perlu menimbang.</p>
-    </article>
+    <div class="cerita-panjang" id="ceritaPanjang">
+      <div class="panggung" id="panggung">
 
-    <article class="babak" id="babak-2">
-      <p class="babak-no">02</p>
-      <h3>Satu foto</h3>
-      <p>Buka kamera, arahkan ke piring. Itu saja yang kamu lakukan.</p>
-    </article>
+        <div class="adegan" id="adegan" aria-hidden="true">
 
-    <article class="babak" id="babak-3">
-      <p class="babak-no">03</p>
-      <h3>Hasilnya keluar</h3>
-      <p>Tiap item terdeteksi terpisah, dengan emisinya sendiri, lalu satu saran yang bisa kamu pakai besok.</p>
-    </article>
+          <div class="piring piring--adegan" id="adeganPiring">
+            <div class="piring-putar">
+              <span class="lauk lauk--nasi"></span>
+              <span class="lauk lauk--rendang"></span>
+              <span class="lauk lauk--sayur"></span>
+            </div>
+          </div>
 
-    <article class="babak" id="babak-4">
-      <p class="babak-no">04</p>
-      <h3>XP masuk, streak jalan</h3>
-      <p>Catatanmu jadi angka, angka jadi level, level membuka episode komik berikutnya.</p>
-    </article>
+          <div class="hp" id="adeganHp">
+            <div class="hp-layar">
+              <div class="hp-bingkai" id="hpBingkai">
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <div class="hp-hasil" id="hpHasil">
+                <p class="hp-total"><strong id="hpAngka">1.280</strong> g CO<sub>2</sub></p>
+                <ul class="hp-item">
+                  <li><span>Nasi putih</span><b>240 g</b></li>
+                  <li><span>Ayam goreng</span><b>890 g</b></li>
+                  <li><span>Sayur asem</span><b>150 g</b></li>
+                </ul>
+                <p class="hp-saran">Tukar ayam goreng dengan tempe: hemat 605 g.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="xp" id="adeganXp">
+            <span class="xp-keping">+12 XP</span>
+            <span class="xp-keping">+12 XP</span>
+            <span class="xp-keping">+12 XP</span>
+            <span class="xp-keping">+12 XP</span>
+            <span class="xp-keping">+12 XP</span>
+          </div>
+        </div>
+
+        <div class="babak-teks">
+          <article class="babak" data-babak="1">
+            <p class="babak-no">01</p>
+            <h3>Makananmu, apa adanya</h3>
+            <p>Nasi padang, mie ayam, soto. Tidak perlu memilah per bahan, tidak perlu menimbang.</p>
+          </article>
+
+          <article class="babak" data-babak="2">
+            <p class="babak-no">02</p>
+            <h3>Satu foto</h3>
+            <p>Buka kamera, arahkan ke piring. Itu saja yang kamu lakukan.</p>
+          </article>
+
+          <article class="babak" data-babak="3">
+            <p class="babak-no">03</p>
+            <h3>Hasilnya keluar</h3>
+            <p>Tiap item terdeteksi terpisah, dengan emisinya sendiri, lalu satu saran
+              yang bisa kamu pakai besok.</p>
+            <p class="babak-sumber">Angka di layar diambil dari basis data Suap.in, bersumber FAO dan Our World in Data.</p>
+          </article>
+
+          <article class="babak" data-babak="4">
+            <p class="babak-no">04</p>
+            <h3>XP masuk, streak jalan</h3>
+            <p>Catatanmu jadi angka, angka jadi level, level membuka episode komik berikutnya.</p>
+          </article>
+        </div>
+
+      </div>
+    </div>
   </section>
 
   <section class="isi" id="isi">
@@ -142,5 +189,8 @@
   <p>Suap.in — proyek Pemrograman Berbasis Platform, Fakultas Ilmu Komputer Universitas Indonesia.</p>
 </footer>
 
+<script src="{% static 'vendor/gsap/gsap.min.js' %}" defer></script>
+<script src="{% static 'vendor/gsap/ScrollTrigger.min.js' %}" defer></script>
+<script src="{% static 'authentication/js/landing.js' %}" defer></script>
 </body>
 </html>
