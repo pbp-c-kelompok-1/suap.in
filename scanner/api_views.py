@@ -1,6 +1,8 @@
 import base64
 import io
 import json
+import math
+from django.db import transaction
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -283,3 +285,86 @@ def api_delete_log(request, log_id):
             'remaining_grams': budget.remaining_grams,
         }
     })
+
+
+@csrf_exempt
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def api_update_log(request, log_id):
+    if not request.user.is_authenticated:
+        return Response({
+            'status': False,
+            'message': 'Silakan login terlebih dahulu.'
+        }, status=status.HTTP_401_UNAUTHORIZED)
+
+    try:
+        name = str(request.data.get('name') or '').strip()
+        co2_grams = float(request.data.get('co2_grams'))
+        notes = str(request.data.get('notes') or '').strip()
+    except (TypeError, ValueError):
+        return Response({
+            'status': False,
+            'message': 'Nama makanan dan emisi CO₂ harus diisi dengan benar.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if not name or len(name) > 200:
+        return Response({
+            'status': False,
+            'message': 'Nama makanan wajib diisi (maksimal 200 karakter).'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    if not math.isfinite(co2_grams) or not 1 <= co2_grams <= 50000:
+        return Response({
+            'status': False,
+            'message': 'Emisi CO₂ harus di antara 1 dan 50.000 gram.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    if len(notes) > 2000:
+        return Response({
+            'status': False,
+            'message': 'Catatan maksimal 2.000 karakter.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        with transaction.atomic():
+            log = FoodLog.objects.select_for_update().get(
+                id=log_id,
+                user=request.user,
+            )
+            previous_co2 = log.co2_grams
+            log.custom_name = name
+            log.food_item = find_food_item(name)
+            log.co2_grams = co2_grams
+            log.notes = notes
+            log.save(update_fields=['custom_name', 'food_item', 'co2_grams', 'notes'])
+
+            log_date = timezone.localdate(log.scanned_at)
+            today = timezone.localdate()
+            budget = CarbonBudget.objects.filter(
+                user=request.user,
+                date=log_date,
+            ).first()
+            if budget is None and log_date == today:
+                budget = _get_or_create_budget(request.user)
+            if budget is not None:
+                budget.used_grams = max(
+                    0.0,
+                    budget.used_grams + co2_grams - previous_co2,
+                )
+                budget.save(update_fields=['used_grams'])
+    except FoodLog.DoesNotExist:
+        return Response({
+            'status': False,
+            'message': 'Log makanan tidak ditemukan.'
+        }, status=status.HTTP_404_NOT_FOUND)
+
+    response_data = {
+        'status': True,
+        'message': 'Log makanan berhasil diperbarui.',
+        'log': FoodLogSerializer(log).data,
+    }
+    if budget is not None:
+        response_data['budget'] = {
+            'used_grams': budget.used_grams,
+            'remaining_grams': budget.remaining_grams,
+            'budget_grams': budget.budget_grams,
+        }
+    return Response(response_data)
