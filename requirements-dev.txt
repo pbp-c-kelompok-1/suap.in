@@ -1,0 +1,6 @@
+# Hanya untuk pengembangan dan CI. Jangan dipasang di container PWS: jatah
+# memori container 244 MiB, jadi paket yang tidak dipakai saat runtime
+# dikeluarkan dari requirements.txt.
+-r requirements.txt
+coverage==7.18.0
+selenium==4.54.0

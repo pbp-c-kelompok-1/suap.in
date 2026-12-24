@@ -262,11 +262,12 @@ class ShareFromScanTests(TestCase):
         shutil.rmtree(TEST_MEDIA, ignore_errors=True)
         super().tearDownClass()
 
-    # Meniru keadaan SETELAH user upload foto di scanner: session berisi hasil deteksi AI
-    # (scan_result) dan foto base64 (scan_photo) berukuran besar 2000x1500.
-    # session harus di-save() supaya tersimpan ke test client.
+    # Meniru keadaan SETELAH user upload foto di scanner: session berisi hasil
+    # deteksi AI (scan_result) dan token ScanDraft. Fotonya sendiri ada di baris
+    # ScanDraft, bukan di session, supaya tidak ikut terbaca tiap request.
     def setUp(self):
-        import base64
+        from scanner.models import ScanDraft
+
         self.user = User.objects.create_user('nami', password='pass12345x')
         self.client.login(username='nami', password='pass12345x')
         ui = University.objects.create(name='Universitas Indonesia', short_name='UI', city='Depok')
@@ -274,10 +275,16 @@ class ShareFromScanTests(TestCase):
                                              latitude='-6.370254', longitude='106.827638')
         buf = io.BytesIO()
         Image.new('RGB', (2000, 1500), 'orange').save(buf, format='JPEG')
+        self.draft = ScanDraft.objects.create(
+            user=self.user,
+            photo_data=buf.getvalue(),
+            content_type='image/jpeg',
+            raw_response='{}',
+        )
         session = self.client.session
         session['scan_result'] = {'detected_items': [{'name': 'Nasi putih', 'co2_grams': 240},
                                                      {'name': 'Ayam goreng', 'co2_grams': 890}]}
-        session['scan_photo'] = 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+        session['scan_draft'] = str(self.draft.token)
         session.save()
 
     # Helper: menekan tombol simpan di halaman hasil scan (view milik modul scanner).

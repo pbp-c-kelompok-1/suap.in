@@ -1,4 +1,5 @@
 import base64
+import io
 import math
 
 from django.contrib import messages
@@ -11,10 +12,11 @@ from django.views.decorators.http import require_POST
 from social.community import create_post_from_scan
 
 from .forms import FoodScanForm
-from .models import CarbonBudget, FoodLog
+from .models import CarbonBudget, FoodLog, ScanDraft
 from .services import (
     box_to_percent,
     calculate_carbon_analogy,
+    compress_for_scan,
     detect_food_from_image,
     find_food_item,
     get_carbon_status,
@@ -22,7 +24,27 @@ from .services import (
 )
 from gamification.services import record_scan
 
-SESSION_KEYS = ['scan_result', 'scan_raw', 'scan_photo', 'scan_photo_type']
+# Session hanya menyimpan hasil deteksi (JSON kecil) dan token draft. Foto dan
+# respons mentah AI ada di tabel ScanDraft, bukan di session, karena session
+# dibaca ulang pada setiap request.
+SESSION_KEYS = ['scan_result', 'scan_draft']
+DRAFT_SESSION_KEY = 'scan_draft'
+
+
+def get_scan_draft(request):
+    """Draft milik request ini, atau None kalau sudah kedaluwarsa/terhapus."""
+    token = request.session.get(DRAFT_SESSION_KEY)
+    if not token:
+        return None
+    return ScanDraft.objects.filter(token=token).first()
+
+
+def clear_scan_session(request):
+    draft = get_scan_draft(request)
+    if draft:
+        draft.delete()
+    for key in SESSION_KEYS:
+        request.session.pop(key, None)
 BOX_COLORS = ['#ec4899', '#3b82f6', '#eab308', '#a855f7', '#f97316', '#22c55e']
 MEAL_SLOTS = [
     ('sarapan', 'Sarapan', 'sunrise'),
@@ -86,18 +108,28 @@ def scan_view(request):
         form = FoodScanForm(request.POST, request.FILES)
         if form.is_valid():
             photo = request.FILES['photo']
-            content_type = photo.content_type or 'image/jpeg'
 
-            result, raw_response = detect_food_from_image(photo, content_type)
+            # Kecilkan dulu: yang dikirim ke AI dan yang disimpan sama-sama
+            # versi kecil, jadi foto asli tidak pernah menetap di memori.
+            photo_bytes, content_type = compress_for_scan(photo)
+
+            result, raw_response = detect_food_from_image(
+                io.BytesIO(photo_bytes), content_type,
+            )
 
             if result and 'detected_items' in result:
-                request.session['scan_result'] = result
-                request.session['scan_raw'] = raw_response
+                clear_scan_session(request)
 
-                photo.seek(0)
-                photo_b64 = base64.b64encode(photo.read()).decode('utf-8')
-                request.session['scan_photo'] = f"data:{content_type};base64,{photo_b64}"
-                request.session['scan_photo_type'] = content_type
+                draft = ScanDraft.objects.create(
+                    user=request.user if request.user.is_authenticated else None,
+                    photo_data=photo_bytes,
+                    content_type=content_type,
+                    raw_response=raw_response or '',
+                )
+                ScanDraft.purge_stale()
+
+                request.session['scan_result'] = result
+                request.session[DRAFT_SESSION_KEY] = str(draft.token)
 
                 return redirect('scanner:result')
 
@@ -123,7 +155,9 @@ def scan_view(request):
 @login_required
 def result_view(request):
     result = request.session.get('scan_result')
-    photo_b64 = request.session.get('scan_photo')
+    draft = get_scan_draft(request)
+    # data_uri hanya dibentuk di sini, satu halaman, bukan di setiap request.
+    photo_b64 = draft.data_uri if draft else None
 
     if not result:
         messages.warning(request, 'Tidak ada hasil scan. Scan makanan dulu.')
@@ -176,7 +210,8 @@ def save_log_view(request):
         messages.error(request, 'Tidak ada item valid untuk disimpan.')
         return redirect('scanner:result')
 
-    raw_response = request.session.get('scan_raw', '')
+    draft = get_scan_draft(request)
+    raw_response = draft.raw_response if draft else ''
     notes = result.get('notes', '')
 
     logs = []
@@ -191,7 +226,9 @@ def save_log_view(request):
         )
         logs.append(log)
 
-    shared_post = create_post_from_scan(request, logs)
+    shared_post = create_post_from_scan(
+        request, logs, photo_bytes=bytes(draft.photo_data) if draft else None,
+    )
 
     total_co2 = sum(item['co2_grams'] for item in items)
     budget = get_today_budget(request.user)
@@ -200,8 +237,7 @@ def save_log_view(request):
 
     outcome = record_scan(request.user, xp=10 + len(items))
 
-    for key in SESSION_KEYS:
-        request.session.pop(key, None)
+    clear_scan_session(request)
 
     messages.success(request, f'Log tersimpan! Total {total_co2:.0f}g CO₂ ditambahkan ke hari ini.')
     if shared_post:

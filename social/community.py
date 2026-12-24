@@ -7,7 +7,6 @@ Isi file ini:
     parse_price           -> ubah input harga menjadi angka yang aman
     create_post_from_scan -> buat CommunityPost dari hasil scan (DIPANGGIL scanner/views.py)
 """
-import base64                   # untuk decode foto yang disimpan sebagai teks base64 di session
 import io                       # io.BytesIO = "file palsu" di memori (tanpa menulis ke disk)
 import uuid                     # untuk nama file acak yang unik
 from math import asin, cos, radians, sin, sqrt
@@ -114,7 +113,7 @@ def parse_price(value):
     return price if 0 < price <= MAX_PRICE else None
 
 
-def create_post_from_scan(request, logs):
+def create_post_from_scan(request, logs, photo_bytes=None):
     """Dipanggil Scanner setelah FoodLog tersimpan.
 
     Membuat CommunityPost hanya kalau user mencentang "Bagikan ke Community".
@@ -122,22 +121,22 @@ def create_post_from_scan(request, logs):
 
     Ini TITIK INTEGRASI dengan modul scanner (scanner/views.py memanggil fungsi ini).
     Parameter:
-        request : request POST dari halaman hasil scan (berisi isian form "Bagikan")
-        logs    : list FoodLog yang baru saja disimpan scanner (1 foto = beberapa makanan)
+        request     : request POST dari halaman hasil scan (berisi isian form "Bagikan")
+        logs        : list FoodLog yang baru saja disimpan scanner (1 foto = beberapa makanan)
+        photo_bytes : isi foto dari ScanDraft. Dulu diambil dari session sebagai
+                      string base64, tapi itu membuat foto ikut terbaca di setiap
+                      request. Kalau None, post tidak dibuat.
     """
     # 1. Tidak dicentang, atau tidak ada makanan -> tidak membuat post.
     if request.POST.get('community_share') != '1' or not logs:
         return None
 
-    # 2. Foto diambil dari session (disimpan scanner saat upload), formatnya:
-    #    "data:image/jpeg;base64,/9j/4AAQ..." -> bagian setelah koma = isi foto dalam base64.
-    photo_data = request.session.get('scan_photo', '')
-    if ',' not in photo_data:
+    # 2. Tanpa foto tidak ada yang bisa ditampilkan di peta.
+    if not photo_bytes:
         return None
 
     try:
-        # split(',', 1)[1] -> ambil bagian setelah koma pertama, lalu decode base64 -> bytes -> kompres.
-        photo = compress_photo(base64.b64decode(photo_data.split(',', 1)[1]))
+        photo = compress_photo(photo_bytes)
     except Exception:
         # Foto rusak / bukan gambar -> batal membuat post, tapi scan tetap tersimpan.
         return None

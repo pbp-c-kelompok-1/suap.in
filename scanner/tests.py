@@ -8,7 +8,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from scanner.models import CarbonBudget, FoodItem, FoodLog
+from scanner.models import CarbonBudget, FoodItem, FoodLog, ScanDraft
 from scanner.services import (
     box_to_percent,
     calculate_carbon_analogy,
@@ -36,6 +36,14 @@ class ScannerViewAndServiceTests(TestCase):
             name='Nasi Goreng',
             category='rice',
             co2_per_serving_grams=420.0,
+        )
+        buf = io.BytesIO()
+        Image.new('RGB', (80, 60), color='green').save(buf, 'jpeg')
+        self.scan_draft = ScanDraft.objects.create(
+            user=self.user,
+            photo_data=buf.getvalue(),
+            content_type='image/jpeg',
+            raw_response='{"mock": "raw"}',
         )
 
     def _generate_dummy_image(self):
@@ -106,7 +114,7 @@ class ScannerViewAndServiceTests(TestCase):
             'detected_items': [{'name': 'Nasi Goreng', 'co2_grams': 450}],
             'notes': 'Test note',
         }
-        session['scan_photo'] = 'data:image/jpeg;base64,abc'
+        session['scan_draft'] = str(self.scan_draft.token)
         session.save()
 
         response = self.client.get(reverse('scanner:result'))
@@ -120,7 +128,7 @@ class ScannerViewAndServiceTests(TestCase):
             'detected_items': [{'name': 'Nasi Goreng', 'co2_grams': 450}],
             'notes': 'Saved meal note',
         }
-        session['scan_raw'] = '{"mock": "raw"}'
+        session['scan_draft'] = str(self.scan_draft.token)
         session.save()
 
         response = self.client.post(reverse('scanner:save_log'))
@@ -165,3 +173,80 @@ class ScannerViewAndServiceTests(TestCase):
         session.save()
         response = self.client.get(reverse('scanner:api_status'))
         self.assertJSONEqual(response.content, {'has_result': True})
+
+
+class ScanDraftStorageTests(TestCase):
+    """Foto scan tidak boleh lagi menumpang di session.
+
+    Session Django dibaca ulang pada setiap request. Waktu foto disimpan di sana
+    sebagai base64, satu scan 3 MB berarti ~4 MB ditarik dari database dan
+    di-parse ke memori tiap kali user membuka halaman apa pun. Container PWS
+    hanya punya jatah 244 MiB.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user('draftuser', password='Password123!')
+        self.client.force_login(self.user)
+
+    def _big_photo(self):
+        buf = io.BytesIO()
+        Image.new('RGB', (2400, 1800), color='red').save(buf, 'jpeg', quality=95)
+        buf.seek(0)
+        return SimpleUploadedFile('besar.jpg', buf.read(), content_type='image/jpeg')
+
+    @patch('scanner.views.detect_food_from_image')
+    def test_session_stays_small_after_scan(self, mock_detect):
+        mock_detect.return_value = (
+            {'detected_items': [{'name': 'Nasi Goreng', 'co2_grams': 450, 'box': None}]},
+            '{"mock": "response"}',
+        )
+
+        self.client.post(reverse('scanner:scan'), {'photo': self._big_photo()})
+
+        session = self.client.session
+        self.assertNotIn('scan_photo', session)
+        self.assertNotIn('scan_raw', session)
+
+        # Token UUID saja, bukan isi foto.
+        payload = str(dict(session))
+        self.assertLess(len(payload), 4000, 'session membawa muatan besar')
+
+    @patch('scanner.views.detect_food_from_image')
+    def test_photo_is_downscaled_before_storage(self, mock_detect):
+        mock_detect.return_value = (
+            {'detected_items': [{'name': 'Nasi Goreng', 'co2_grams': 450, 'box': None}]},
+            '{"mock": "response"}',
+        )
+
+        self.client.post(reverse('scanner:scan'), {'photo': self._big_photo()})
+
+        draft = ScanDraft.objects.get()
+        with Image.open(io.BytesIO(bytes(draft.photo_data))) as img:
+            self.assertLessEqual(max(img.size), 1024)
+
+    @patch('scanner.views.detect_food_from_image')
+    def test_result_page_still_shows_photo(self, mock_detect):
+        mock_detect.return_value = (
+            {'detected_items': [{'name': 'Nasi Goreng', 'co2_grams': 450, 'box': None}]},
+            '{"mock": "response"}',
+        )
+        self.client.post(reverse('scanner:scan'), {'photo': self._big_photo()})
+
+        response = self.client.get(reverse('scanner:result'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data:image/jpeg;base64,')
+
+    def test_purge_stale_removes_abandoned_drafts(self):
+        from datetime import timedelta
+
+        old = ScanDraft.objects.create(user=self.user, photo_data=b'x')
+        ScanDraft.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(hours=7),
+        )
+        fresh = ScanDraft.objects.create(user=self.user, photo_data=b'y')
+
+        ScanDraft.purge_stale()
+
+        self.assertFalse(ScanDraft.objects.filter(pk=old.pk).exists())
+        self.assertTrue(ScanDraft.objects.filter(pk=fresh.pk).exists())

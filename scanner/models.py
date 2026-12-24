@@ -1,5 +1,10 @@
+import base64
+import uuid
+from datetime import timedelta
+
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 
 
 class FoodItem(models.Model):
@@ -55,3 +60,47 @@ class CarbonBudget(models.Model):
     class Meta:
         unique_together = ['user', 'date']
         ordering = ['-date']
+
+
+class ScanDraft(models.Model):
+    """Foto dan respons mentah AI untuk satu scan yang belum disimpan jadi FoodLog.
+
+    Sebelumnya foto disimpan sebagai string base64 di dalam session Django.
+    Session backend default adalah database dan dibaca ulang pada SETIAP request,
+    jadi foto 3 MB berarti ~4 MB ditarik dari Postgres lalu di-parse ke memori
+    Python tiap kali user membuka halaman apa pun. Container PWS hanya punya
+    jatah 244 MiB, jadi itu tidak muat.
+
+    Sekarang session cuma menyimpan `token` (36 karakter), dan isi fotonya baru
+    dibaca di dua tempat yang memang membutuhkannya: halaman hasil scan dan
+    pembuatan CommunityPost.
+    """
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='scan_drafts',
+        null=True, blank=True,
+    )
+    photo_data = models.BinaryField()
+    content_type = models.CharField(max_length=64, default='image/jpeg')
+    raw_response = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['created_at'])]
+
+    def __str__(self):
+        return f"ScanDraft {self.token} ({self.created_at:%Y-%m-%d %H:%M})"
+
+    @property
+    def data_uri(self):
+        """Foto sebagai data URI, hanya dipanggil saat merender halaman hasil."""
+        encoded = base64.b64encode(bytes(self.photo_data)).decode('ascii')
+        return f'data:{self.content_type};base64,{encoded}'
+
+    @classmethod
+    def purge_stale(cls, older_than_hours=6):
+        """Draft yang ditinggalkan user tidak boleh menumpuk di database."""
+        cutoff = timezone.now() - timedelta(hours=older_than_hours)
+        cls.objects.filter(created_at__lt=cutoff).delete()
