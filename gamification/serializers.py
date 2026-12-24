@@ -101,6 +101,7 @@ class GameProfileSerializer(serializers.ModelSerializer):
             'record': obj.record_streak,
             'next_goal': next((m for m in services.STREAK_MILESTONES if m > streak),
                                 services.STREAK_MILESTONES[-1]),
+            'freezes': obj.streak_freezes,
             'freeze_week_start': obj.freeze_week_start,
             'freezes_claimed': obj.freezes_claimed_this_week,
             'freezes_claims_remaining': self._claims_remaining(obj),
