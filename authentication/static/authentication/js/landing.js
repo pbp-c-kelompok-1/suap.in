@@ -452,9 +452,9 @@ async function pasangPanggung() {
     return s;
   });
   const jalurKeping = [
-    { x: -2.4, y: 1.5, z: 2.9 }, { x: 1.9, y: 1.9, z: 2.2 },
-    { x: -1.9, y: -1.6, z: 3.1 }, { x: 2.3, y: -1.0, z: 1.9 },
-    { x: 0.2, y: 2.2, z: 3.3 }, { x: -0.5, y: -2.1, z: 2.5 },
+    { x: -1.55, y:  0.26, z: 2.4 }, { x:  1.50, y:  0.38, z: 2.1 },
+    { x: -1.30, y: -0.90, z: 2.6 }, { x:  1.60, y: -0.70, z: 1.9 },
+    { x:  0.10, y:  0.10, z: 2.8 }, { x: -0.35, y: -1.05, z: 2.2 },
   ];
 
   /* -------------------------------------------------------
@@ -525,7 +525,7 @@ async function pasangPanggung() {
       .fromTo(s.material, { opacity: 0 }, { opacity: 1, duration: .22 }, 4.95 + i * 0.055)
       .to(s.material, { opacity: 0, duration: .28 }, 5.42 + i * 0.055);
   });
-  tl.to(grupPonsel.position, { y: -0.5, duration: .8 }, 5.2)
+  tl.to(grupPonsel.position, { y: -0.22, duration: .8 }, 5.2)
     .to(grupPonsel.rotation, { x: -0.22, duration: .8 }, 5.2);
 
   function tandaiTahap(t) {
