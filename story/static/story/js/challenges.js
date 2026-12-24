@@ -43,7 +43,15 @@
             }
 
             if (!response.ok) {
-                throw new Error('Aksi gagal');
+                // Tampilkan alasan dari server kalau ada, bukan pesan generik.
+                let serverMessage = '';
+                try {
+                    const body = await response.clone().json();
+                    serverMessage = body.message || '';
+                } catch (_) {
+                    serverMessage = '';
+                }
+                throw new Error(serverMessage || `Aksi gagal (${response.status})`);
             }
 
             const data = await response.json();
@@ -51,8 +59,8 @@
             content.innerHTML = data.html;
             feedback.textContent = data.message;
         } catch (error) {
-            feedback.textContent =
-                'Status belum bisa dimuat. Refresh halaman untuk mengecek hasilnya sebelum mencoba lagi.';
+            feedback.textContent = error.message
+                || 'Status belum bisa dimuat. Refresh halaman untuk mengecek hasilnya sebelum mencoba lagi.';
         } finally {
             busy = false;
             content.removeAttribute('aria-busy');

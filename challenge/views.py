@@ -13,7 +13,7 @@ from scanner.models import FoodLog, CarbonBudget
 from story.models import FriendChallenge
 
 from .duels import decline_duel
-from .models import ChallengeProfile, Notification, QuestClaim
+from .models import ChallengeProfile, FreezeClaim, Notification, QuestClaim
 from .profile_rules import normalize_text, validate_bio, validate_name
 from .reports import build_report_history
 from .services import (
@@ -32,11 +32,22 @@ DAYS_IN_YEAR = 365
 KG_PER_TREE_PER_YEAR = 21   # kira-kira CO2 yang diserap satu pohon dalam setahun
 MIN_DAYS_FOR_GOOD_PROJECTION = 3
 
-FREEZE_SESSION_KEY = 'challenge_freeze_claimed_on'
+class _FreezeRejected(Exception):
+    """Jatah freeze ditolak gamification; dipakai untuk membatalkan transaksi."""
 
 
 def _claimed_today(request):
-    return request.session.get(FREEZE_SESSION_KEY) == timezone.localdate().isoformat()
+    """Apakah user ini sudah mengklaim freeze hari ini.
+
+    Dibaca dari database, bukan dari session: web dan aplikasi Flutter punya
+    session berbeda, jadi penjaga berbasis session bisa dilewati dengan klaim
+    dari dua klien pada hari yang sama.
+    """
+    if not request.user.is_authenticated:
+        return False
+    return FreezeClaim.objects.filter(
+        user=request.user, date=timezone.localdate(),
+    ).exists()
 
 
 @login_required
@@ -154,26 +165,29 @@ def claim_freeze_view(request):
             'message': 'Selesaikan semua misi terlebih dahulu.',
         }, status=400)
 
-    if _claimed_today(request):
+    from gamification import services as game
+
+    # Baris FreezeClaim dibuat lebih dulu di dalam transaksi. Unique constraint
+    # (user, date) yang menolak klaim kedua, termasuk kalau web dan aplikasi
+    # menekan tombol pada saat bersamaan.
+    try:
+        with transaction.atomic():
+            FreezeClaim.objects.create(user=request.user, date=today)
+            ok, message = game.claim_streak_freeze(request.user, today=today)
+            if not ok:
+                # Batalkan pencatatan klaim kalau jatah mingguan sudah habis,
+                # supaya user tidak kehilangan hari ini tanpa dapat apa-apa.
+                raise _FreezeRejected(message)
+    except IntegrityError:
         return JsonResponse({
             'ok': False,
             'message': 'Hadiah hari ini sudah diklaim.',
         }, status=400)
-
-    from gamification import services as game
-
-    ok, message = game.claim_streak_freeze(
-        request.user,
-        today=today,
-    )
-
-    if not ok:
+    except _FreezeRejected as exc:
         return JsonResponse({
             'ok': False,
-            'message': message,
+            'message': str(exc),
         }, status=400)
-
-    request.session[FREEZE_SESSION_KEY] = today.isoformat()
 
     profile = game.get_profile(request.user)
 

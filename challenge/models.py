@@ -33,6 +33,30 @@ class QuestClaim(models.Model):
         return f'{self.user.username} - {self.quest_id} - {self.date} (+{self.xp} XP)'
 
 
+class FreezeClaim(models.Model):
+    """Hadiah streak freeze yang sudah diklaim user (satu hari, satu kali).
+
+    Dulu penjaganya ada di `request.session`. Web dan aplikasi Flutter punya
+    session sendiri-sendiri, jadi satu user bisa klaim sekali lewat web dan
+    sekali lagi lewat aplikasi di hari yang sama. Batas yang benar-benar
+    dijaga hanyalah 2 klaim per minggu, sehingga jatah seminggu bisa habis
+    dalam sehari. Penjaganya dipindah ke database supaya berlaku untuk semua
+    klien, persis seperti QuestClaim.
+    """
+
+    user = models.ForeignKey('auth.User', on_delete=models.CASCADE, related_name='freeze_claims')
+    date = models.DateField()
+    claimed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'date'], name='unique_freeze_claim_per_day'),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} - freeze - {self.date}'
+
+
 class BadgeRelease(models.Model):
     """Kapan sebuah lencana mulai tersedia, dicatat di app challenge.
 

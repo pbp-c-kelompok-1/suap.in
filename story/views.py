@@ -53,7 +53,7 @@ def story_list(request):
         'comics': [{'comic': c, 'is_unlocked': profile.level >= c.unlock_level} for c in comics],
     }
     # Buat filter AJAX, cukup kirim daftar babnya. Request biasa tetap dapat halaman lengkap.
-    if request.headers.get('Accept') == 'application/json':
+    if 'application/json' in request.headers.get('Accept', ''):
         return JsonResponse({
             'html': render_to_string('story/_comic_grid.html', context, request=request),
             'count': len(context['comics']),
@@ -170,7 +170,7 @@ def _challenge_context(user, form=None):
 def _challenge_response(request, message):
     # Request AJAX cukup menerima daftar terbaru.
     # klo JavaScript mati, form tetap bisa kembali lewat redirect.
-    if request.headers.get('Accept') == 'application/json':
+    if 'application/json' in request.headers.get('Accept', ''):
         return JsonResponse({
             'message': message,
             'html': render_to_string(
@@ -221,6 +221,12 @@ def challenge_accept(request, pk):
     except FriendChallenge.DoesNotExist:
         raise Http404('Tantangan tidak ditemukan.')
 
+    except PermissionDenied as exc:
+        # Tombol milik lawan, atau tantangan orang lain. Tanpa ini Django
+        # membalas halaman 403 HTML dan JavaScript cuma bisa menampilkan
+        # pesan generik yang tidak menjelaskan apa pun.
+        return _challenge_response(request, str(exc) or 'Kamu tidak berhak menerima tantangan ini.')
+
     except ValidationError as exc:
         # Misalnya tombol diklik lagi setelah tantangan udah diterima.
         return _challenge_response(
@@ -242,6 +248,9 @@ def challenge_refresh(request, pk):
 
     except FriendChallenge.DoesNotExist:
         raise Http404('Tantangan tidak ditemukan.')
+
+    except PermissionDenied as exc:
+        return _challenge_response(request, str(exc) or 'Kamu bukan peserta tantangan ini.')
 
     except ValidationError as exc:
         return _challenge_response(

@@ -113,13 +113,20 @@ class ChallengeViewTests(TestCase):
         self.assertEqual(self.challenge.status, 'active')
 
     def test_nonreceiver_cannot_accept(self):
+        """Hanya penerima yang boleh menerima.
+
+        Penolakannya dikembalikan lewat jalur yang sama dengan penolakan
+        lain (pesan + redirect untuk browser, JSON untuk fetch), bukan
+        halaman 403 HTML yang tidak bisa dibaca JavaScript. Lihat
+        story/test_challenge_permissions.py.
+        """
         for user in [self.sender, self.other]:
             self.client.force_login(user)
 
-            self.assertEqual(
-                self.client.post(self.accept_url).status_code,
-                403,
-            )
+            response = self.client.post(self.accept_url, follow=True)
+            self.assertEqual(response.status_code, 200)
+            pesan = [str(m) for m in response.context['messages']]
+            self.assertTrue(pesan, f'{user.username} tidak diberi penjelasan')
 
         self.challenge.refresh_from_db()
         self.assertEqual(self.challenge.status, 'pending')
