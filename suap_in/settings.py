@@ -172,10 +172,12 @@ STORAGES = {
     },
 }
 
-# Finders hanya dipakai saat pengembangan. Di produksi berkas sudah dikumpulkan
-# ke STATIC_ROOT, dan membiarkan finders aktif berarti whitenoise memindai
-# direktori app tiap permintaan.
-WHITENOISE_USE_FINDERS = DEBUG
+# collectstatic dijalankan saat container start (lihat Procfile), jadi berkas
+# terkompresi tersedia di STATIC_ROOT. Finders tetap menyala sebagai jaring
+# pengaman: kalau collectstatic gagal, berkas statis masih tersaji dari direktori
+# app, bukan jadi 404 dan membuat seluruh situs tampil tanpa gaya.
+WHITENOISE_USE_FINDERS = True
+# Autorefresh membaca ulang berkas dari disk tiap permintaan; hanya untuk dev.
 WHITENOISE_AUTOREFRESH = DEBUG
 
 MEDIA_URL = '/media/'
