@@ -13,8 +13,16 @@
 .dash-link { color: inherit; text-decoration: none; transition: transform .2s ease; }
 .dash-link:hover { transform: translateY(-3px); }
 @media (max-width: 680px) {
-  .dashboard-widget-container > div { width: 100%; flex-direction: row; justify-content: space-evenly;}
-  .dash-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
+  .dashboard-widget-container > div { width: 100%; flex-direction: row; justify-content: space-evenly; }
+  .dash-link { min-width: 0; flex-shrink: 1; }
+}
+/* Di bawah 520px dua kartu berdampingan menyisakan 162px per kartu, sementara
+   judul "Mulai streak barumu!" butuh 180px. Dengan white-space:nowrap dan
+   overflow:hidden judulnya terpotong, jadi kartunya ditumpuk dan judulnya
+   dibiarkan membungkus. */
+@media (max-width: 520px) {
+  .dashboard-widget-container > div { flex-direction: column; }
+  .dash-link h3 { white-space: normal; }
 }
 {% endblock %}
 

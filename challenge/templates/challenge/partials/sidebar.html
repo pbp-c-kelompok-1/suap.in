@@ -7,38 +7,41 @@
 
   <nav class="nav" aria-label="Navigasi utama">
 
-    <a href="{% url 'challenge:list' %}#/misi" data-page="misi">
+    <a href="{% url 'challenge:list' %}#/misi" data-nav="misi" data-page="misi">
       <svg class="i"><use href="#i-target"/></svg>
       <span>Misi</span>
     </a>
 
-    <a href="{% url 'challenge:list' %}#/laporan" data-page="laporan">
+    <a href="{% url 'challenge:list' %}#/laporan" data-nav="laporan" data-page="laporan">
       <svg class="i"><use href="#i-chart"/></svg>
       <span>Laporan</span>
     </a>
 
-    <a href="{% url 'challenge:list' %}#/notifikasi" data-page="notifikasi">
+    <a href="{% url 'challenge:list' %}#/notifikasi" data-nav="notifikasi" data-page="notifikasi">
       <svg class="i"><use href="#i-bell"/></svg>
-      <span>Notifikasi</span>
+      <span class="nav-t">Notifikasi</span>
+      <span class="nav-t-pendek">Notif</span>
       <em class="badge" id="navBadge" hidden>0</em>
     </a>
 
-    <a href="{% url 'challenge:list' %}#/profil" data-page="profil">
+    <a href="{% url 'challenge:list' %}#/profil" data-nav="profil" data-page="profil">
       <svg class="i"><use href="#i-user"/></svg>
       <span>Profil</span>
     </a>
 
     <span class="nav-label">Modul lain</span>
 
-    <a href="{% url 'gamification:dashboard' %}">
+    <a href="{% url 'gamification:dashboard' %}" data-nav="beranda">
       <svg class="i"><use href="#i-home"/></svg>
       <span>Beranda</span>
     </a>
 
-    <a href="{% url 'scanner:scan' %}">
+    <a href="{% url 'scanner:scan' %}" data-nav="scan">
       <svg class="i"><use href="#i-scan"/></svg>
       <span>Scan Makanan</span>
     </a>
+
+    <div class="nav-more" id="navMore" data-open="false">
 
     <a href="{% url 'social:leaderboard' %}">
       <svg class="i"><use href="#i-chart"/></svg>
@@ -60,6 +63,28 @@
       <span>Cerita</span>
     </a>
 
+    <button
+      type="button"
+      class="theme-btn theme-btn--sheet"
+      data-theme-btn
+      aria-label="Ganti mode terang / gelap">
+      <svg class="i"><use class="theme-ico" href="#i-moon"/></svg>
+      <span>Tampilan</span>
+    </button>
+
+    </div>
+
+    <button
+      type="button"
+      class="nav-more-btn"
+      id="navMoreBtn"
+      aria-expanded="false"
+      aria-controls="navMore">
+      <svg class="i"><use href="#i2-dots"/></svg>
+      <span>Lainnya</span>
+      <em class="badge" id="navMoreBadge" hidden>0</em>
+    </button>
+
   </nav>
 
   <div class="side-foot">
@@ -68,11 +93,13 @@
     </span>
 
     <button
+      type="button"
       class="theme-btn"
       id="themeBtn"
+      data-theme-btn
       aria-label="Ganti mode terang / gelap">
       <svg class="i">
-        <use id="themeIco" href="#i-moon"/>
+        <use id="themeIco" class="theme-ico" href="#i-moon"/>
       </svg>
     </button>
   </div>

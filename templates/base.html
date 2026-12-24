@@ -75,15 +75,44 @@
   function icon(dark) { return dark ? '#i-sun' : '#i-moon'; }
   function apply(theme) {
     document.documentElement.dataset.theme = theme;
-    var ico = document.getElementById('themeIco');
-    if (ico) ico.setAttribute('href', icon(theme === 'dark'));
+    document.querySelectorAll('.theme-ico').forEach(function (ico) {
+      ico.setAttribute('href', icon(theme === 'dark'));
+    });
     localStorage.setItem('suapin-theme', theme);
   }
-  var btn = document.getElementById('themeBtn');
-  if (btn) {
+  var themeButtons = document.querySelectorAll('[data-theme-btn]');
+  if (themeButtons.length) {
     apply(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-    btn.addEventListener('click', function () {
-      apply(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    themeButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        apply(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      });
+    });
+  }
+
+  // Panel "Lainnya" di bar bawah layar sempit.
+  var moreBtn = document.getElementById('navMoreBtn');
+  var morePanel = document.getElementById('navMore');
+  if (moreBtn && morePanel) {
+    var setMore = function (open) {
+      morePanel.dataset.open = String(open);
+      moreBtn.setAttribute('aria-expanded', String(open));
+    };
+    moreBtn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      setMore(morePanel.dataset.open !== 'true');
+    });
+    morePanel.addEventListener('click', function (event) {
+      // Menekan tautan menutup panel; menekan latarnya tidak.
+      if (event.target.closest('a')) setMore(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (!morePanel.contains(event.target) && event.target !== moreBtn) {
+        setMore(false);
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') setMore(false);
     });
   }
 
