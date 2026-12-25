@@ -1,7 +1,7 @@
 {% extends 'story/base_story.html' %}
 {% block title %}Kelola Cerita — Suap.in{% endblock %}
 {% block story_content %}
-<div class="topbar"><h1>Kelola cerita</h1>{% include 'partials/auth_status.html' %}</div>
+<div class="topbar"><h1>Kelola cerita</h1></div>
 <p class="ref-note">Ruang editor untuk menulis, meninjau, dan menerbitkan perjalanan Alya dan Tunas.</p>
 {% include 'story/_subnav.html' with active='manage' %}
 <a href="{% url 'story:comic_create' %}" class="btn ok">+ Tambah bab</a>

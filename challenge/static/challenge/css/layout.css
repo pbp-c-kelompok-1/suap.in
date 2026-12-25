@@ -41,9 +41,59 @@ main{min-width:0;padding:28px clamp(16px,4vw,48px) 60px;max-width:1080px;width:1
 .topbar h1{font-size:clamp(1.7rem,3.5vw,2.3rem);margin-right:auto}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:99px;background:var(--surface);
   font-family:'Fredoka';font-weight:600;box-shadow:4px 4px 10px var(--sh-d),-4px -4px 10px var(--sh-l)}
-.chip.streak{color:#C77C00}
+.chip.streak{color:#9C6000}
 :root[data-theme="dark"] .chip.streak{color:var(--warn)}
 .chip.streak svg{color:var(--warn);fill:var(--warn);animation:flame 1.6s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes flame{0%,100%{transform:rotate(-4deg) scale(1)}50%{transform:rotate(4deg) scale(1.12)}}
 .chip.lvl{color:var(--green-700)}
 :root[data-theme="dark"] .chip.lvl{color:var(--green-300)}
+
+/* Bar akun, menempel di atas area isi di semua halaman.
+
+   Sticky, bukan fixed, supaya ia tetap di dalam kolom isi dan tidak menutupi
+   sidebar atau meleset saat lebar berubah. Margin atas negatif menarik bar ini
+   menutupi padding atas main, jadi tidak ada celah kosong di atasnya saat
+   halaman digulir. */
+.bar-akun{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  margin:-28px 0 4px;padding:14px 0 10px;
+  background:linear-gradient(var(--bg) 72%,transparent);
+}
+
+/* Panelnya belum pernah punya aturan sendiri: sebelumnya ia tergambar sebagai
+   tautan bertumpuk tanpa kartu. */
+.user-menu{position:relative}
+.user-menu .av.avme{
+  width:28px;height:28px;border-radius:99px;
+  background:var(--teal-500);color:#fff;
+  display:grid;place-items:center;font-weight:800;font-size:.8rem;
+}
+.i-sm{width:16px;height:16px}
+.user-menu-panel{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:40;
+  min-width:210px;padding:7px;
+  display:grid;gap:2px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:0 18px 40px -16px color-mix(in srgb,var(--teal-900) 36%,transparent);
+}
+.user-menu-panel a,
+.user-menu-panel button{
+  display:flex;align-items:center;gap:10px;
+  width:100%;min-height:44px;padding:0 12px;
+  border:0;border-radius:11px;
+  background:none;color:var(--text);
+  font:inherit;text-align:left;text-decoration:none;
+  cursor:pointer;
+}
+.user-menu-panel a:hover,
+.user-menu-panel button:hover{background:var(--surface-2)}
+.user-menu-panel a:focus-visible,
+.user-menu-panel button:focus-visible{outline:2px solid var(--teal-500);outline-offset:-2px}
+
+@media (max-width:760px){
+  .bar-akun{margin-top:-14px;padding-top:10px}
+  .user-menu-panel{min-width:190px}
+}

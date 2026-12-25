@@ -65,6 +65,15 @@
   {% include 'challenge/partials/sidebar.html' %}
 
   <main>
+    {% comment %}
+    Bar akun ada di cangkang, bukan di tiap halaman.
+
+    Sebelumnya tiap template menyisipkan partial-nya sendiri di dalam
+    .topbar-nya, dan halaman yang tidak menyisipkannya tidak punya jalan
+    keluar sama sekali: tombol keluarnya harus dicari dengan berpindah
+    halaman dulu. Dashboard misi malah tidak punya sama sekali.
+    {% endcomment %}
+    <div class="bar-akun">{% include 'partials/auth_status.html' %}</div>
     {% block content %}{% endblock %}
   </main>
 </div>

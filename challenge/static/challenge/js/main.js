@@ -7,7 +7,6 @@ import { renderNotifs } from './notifikasi.js';
 import { renderProfile } from './profil.js';
 import { renderRank, renderReport, renderWeeklyRankingRecap } from './laporan.js';
 import { route } from './router.js';
-import './theme.js';
 
 mountMascots();
 $('#mascotLand').appendChild($('#mascot-tpl').content.cloneNode(true));

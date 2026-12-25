@@ -28,7 +28,7 @@
 
 {% block content %}
 {% if user.is_authenticated %}
-<div class="topbar"><h1>Halo, {{ user.username }}!</h1>{% include 'partials/auth_status.html' %}</div>
+<div class="topbar"><h1>Halo, {{ user.username }}!</h1></div>
 <p class="ref-note">Yuk catat makananmu hari ini dan jaga jejak karbonmu.</p>
 
 <div class="dashboard-widget-container" style="display: flex; flex-direction: row; margin-bottom: 20px; gap: 20px; flex-wrap: wrap;">
@@ -138,11 +138,10 @@
 
 {% else %}
 <div class="topbar">
-  <div style="display:flex;align-items:center;gap:12px;">
-    <img src="{% static 'images/logo-suapin-tile.svg' %}" alt="" width="48" height="48" style="width:48px;height:48px;display:block;" />
-    <h1>Suap.in</h1>
+  <div class="merek-judul">
+    {% include 'merek/tanda.html' with kelas='merek-tanda-besar' %}
+    <h1>{% include 'merek/kata.html' %}</h1>
   </div>
-  {% include 'partials/auth_status.html' %}
 </div>
 
 <div class="raise hero land-hero">

@@ -475,3 +475,79 @@ class PanggungTidakMenindihTakarirTests(TestCase):
         self.assertGreater(float(tegak[0]), -0.6, 'ponsel: piring belum diangkat')
         self.assertGreater(float(tegak[1]), -0.6, 'tablet: piring belum diangkat')
         self.assertGreater(float(hy[0]), float(hy[2]), 'ponsel: hY harus di atas layar lebar')
+
+
+class SatuCangkangHalamanTests(TestCase):
+    """Tidak boleh ada cangkang HTML kedua di samping base.html.
+
+    base_challenge.html dulu salinan dari base.html yang lalu berbeda jalan.
+    Yang tertinggal di salinannya antara lain merek.css, dan itu sebabnya logo
+    di sidebar tergambar sebagai sendok raksasa: partial logonya ada, aturan
+    ukurannya tidak ikut. Halaman masuk dan daftar dulu rusak karena hal yang
+    sama persis.
+    """
+
+    def test_tidak_ada_base_challenge(self):
+        self.assertFalse(
+            (BASIS / 'challenge' / 'templates' / 'challenge'
+             / 'base_challenge.html').exists(),
+            'cangkang kedua muncul lagi',
+        )
+
+    def test_hanya_base_dan_base_auth_yang_punya_doctype(self):
+        """Cangkang sah: base.html, base_auth.html, landing, dan coming_soon."""
+        boleh = {'base.html', 'base_auth.html', 'landing.html', 'coming_soon.html'}
+        nakal = []
+        for berkas in BASIS.rglob('*.html'):
+            if 'env' in berkas.parts or 'staticfiles' in berkas.parts:
+                continue
+            if berkas.name in boleh:
+                continue
+            if '<!DOCTYPE' in berkas.read_text()[:400]:
+                nakal.append(berkas.name)
+        self.assertEqual(nakal, [], f'cangkang tak terdaftar: {nakal}')
+
+
+class BarAkunDiSemuaHalamanTests(TestCase):
+    """Jalan keluar harus ada di tiap halaman, bukan dicari antar halaman."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.orang = U.objects.create_user(username='uji_bar', password='rahasia-uji-2026')
+        self.client.force_login(self.orang)
+
+    def test_bar_disisipkan_sekali_di_cangkang(self):
+        isi = (BASIS / 'templates' / 'base.html').read_text()
+        self.assertEqual(isi.count("partials/auth_status.html"), 1)
+
+    def test_halaman_tidak_menyisipkan_sendiri(self):
+        """Kalau halaman menyisipkannya lagi, barnya tergambar dua kali."""
+        ganda = []
+        for berkas in BASIS.rglob('*.html'):
+            if 'env' in berkas.parts or berkas.name == 'base.html':
+                continue
+            if 'auth_status.html' in berkas.read_text():
+                ganda.append(berkas.name)
+        self.assertEqual(ganda, [], f'masih menyisipkan sendiri: {ganda}')
+
+    def test_halaman_punya_satu_bar_dan_satu_tombol_keluar(self):
+        for jalan in ('/', '/challenge/', '/social/friends/', '/story/'):
+            with self.subTest(jalan=jalan):
+                isi = self.client.get(jalan).content.decode()
+                self.assertEqual(isi.count('class="bar-akun"'), 1)
+                self.assertEqual(isi.count('id="userMenuBtn"'), 1)
+                # Satu tombol. Atributnya muncul sekali lagi di skrip
+                # base.html yang mengikatnya, jadi yang dihitung elemennya.
+                self.assertEqual(isi.count('<button type="button" data-theme-btn'), 1)
+
+    def test_tombol_tema_tidak_lagi_di_sidebar(self):
+        isi = (BASIS / 'challenge' / 'templates' / 'challenge' / 'partials'
+               / 'sidebar.html').read_text()
+        self.assertNotIn('data-theme-btn', isi)
+
+    def test_tombol_tema_ada_di_kartu_akun(self):
+        isi = (BASIS / 'templates' / 'partials' / 'auth_status.html').read_text()
+        self.assertIn('data-theme-btn', isi)
+        # Yang belum masuk juga tetap bisa memilih tampilan.
+        self.assertEqual(isi.count('data-theme-btn'), 2)

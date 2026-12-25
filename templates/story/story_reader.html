@@ -1,7 +1,7 @@
 {% extends 'story/base_story.html' %}
 {% block title %}{{ page.title }} · Bab {{ comic.bab }} — Suap.in{% endblock %}
 {% block story_content %}
-<div class="topbar"><div><p class="story-eyebrow">BAB {{ comic.bab }}</p><h1>{{ comic.title }}</h1></div>{% include 'partials/auth_status.html' %}</div>
+<div class="topbar"><div><p class="story-eyebrow">BAB {{ comic.bab }}</p><h1>{{ comic.title }}</h1></div></div>
 <div class="story-reader-tools"><a href="{% url 'story:story_list' %}" class="link-sm">← Semua cerita</a><span class="story-meta">Halaman {{ current_page }} dari {{ page_count }}</span></div>
 <div class="xp-track story-reading-track" role="progressbar" aria-label="Posisi halaman bacaan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ reading_percent }}"><div class="xp-fill" style="width:{{ reading_percent }}%"></div></div>
 <div class="row g-4" id="reader">

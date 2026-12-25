@@ -7,7 +7,6 @@
 <div class="topbar">
   <a href="{% url 'scanner:scan' %}" class="btn ghost sm" aria-label="Kembali ke scan"><svg class="i"><use href="#i2-chevron-left"/></svg></a>
   <h1>Hasil Scan</h1>
-  {% include 'partials/auth_status.html' %}
 </div>
 
 <form method="post" action="{% url 'scanner:save_log' %}" id="result-form">

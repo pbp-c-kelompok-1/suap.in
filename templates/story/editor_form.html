@@ -1,7 +1,7 @@
 {% extends 'story/base_story.html' %}
 {% block title %}{{ heading }} — Suap.in{% endblock %}
 {% block story_content %}
-<div class="topbar"><h1>{{ heading }}</h1>{% include 'partials/auth_status.html' %}</div>
+<div class="topbar"><h1>{{ heading }}</h1></div>
 <div class="story-editor-heading"><a class="link-sm" href="{% url 'story:manage' %}">← Kelola cerita</a><p>{{ explanation }}</p></div>
 <form method="post" class="raise card story-editor-form">
   {% csrf_token %}

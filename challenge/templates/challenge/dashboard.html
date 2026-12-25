@@ -1,31 +1,40 @@
-{% extends 'challenge/base_challenge.html' %}
+{% extends 'base.html' %}
+{% load static %}
+
+{% comment %}
+Halaman ini dulu punya cangkang HTML sendiri, base_challenge.html, hasil
+salinan dari base.html yang lalu berbeda jalan. Yang tertinggal di salinannya
+antara lain merek.css, dan itu sebabnya logo di sidebar tergambar sebagai
+sendok raksasa: partial logonya ada, aturan ukurannya tidak ikut.
+
+Ini kesalahan yang sama dengan halaman masuk dan daftar dulu. Jadi cangkangnya
+dihapus, bukan ditambal: base.html sudah menyediakan sprite, maskot, bingkai
+.app, sidebar, dan toast, jadi yang tersisa di sini cuma isinya.
+{% endcomment %}
+
+{% block title %}Suap.in — Misi, Laporan & Notifikasi{% endblock %}
 
 {% block content %}
-    {{ challenge_data|json_script:"suapin-data" }}
-    <div id="suapin-cfg" data-stats="{% url 'challenge:api_stats' %}" data-save-profile="{% url 'challenge:save_profile' %}" hidden
-         data-scan="{% url 'scanner:scan' %}"
-         data-friends="{% url 'social:friends' %}"
-         data-challenge="{% url 'story:challenge_list' %}"
-         data-campus="{% url 'social:choose_campus' %}"
-         data-claim="{% url 'challenge:claim_freeze' %}"
-         data-claim-quest="{% url 'challenge:claim_quest' %}"
-         data-notif-read="{% url 'challenge:notif_read' %}"
-         data-notif-dismiss="{% url 'challenge:notif_dismiss' %}"
-         data-csrf="{{ csrf_token }}"></div>
-    {% include 'challenge/partials/svg_sprite.html' %}
-    {% include 'partials/icon_extra.html' %}
-    {% include 'challenge/partials/mascot_template.html' %}
+  {{ challenge_data|json_script:"suapin-data" }}
+  <div id="suapin-cfg" data-stats="{% url 'challenge:api_stats' %}" data-save-profile="{% url 'challenge:save_profile' %}" hidden
+       data-scan="{% url 'scanner:scan' %}"
+       data-friends="{% url 'social:friends' %}"
+       data-challenge="{% url 'story:challenge_list' %}"
+       data-campus="{% url 'social:choose_campus' %}"
+       data-claim="{% url 'challenge:claim_freeze' %}"
+       data-claim-quest="{% url 'challenge:claim_quest' %}"
+       data-notif-read="{% url 'challenge:notif_read' %}"
+       data-notif-dismiss="{% url 'challenge:notif_dismiss' %}"
+       data-csrf="{{ csrf_token }}"></div>
 
-    <div class="app">
-        {% include 'challenge/partials/sidebar.html' %}
+  {% include 'challenge/partials/misi.html' %}
+  {% include 'challenge/partials/laporan.html' %}
+  {% include 'challenge/partials/notifikasi.html' %}
+  {% include 'challenge/partials/profil.html' %}
+  {% include 'challenge/partials/ref_auth.html' %}
+  {% include 'challenge/partials/ref_scanner.html' %}
+{% endblock %}
 
-        <main>
-        {% include 'challenge/partials/misi.html' %}
-        {% include 'challenge/partials/laporan.html' %}
-        {% include 'challenge/partials/notifikasi.html' %}
-        {% include 'challenge/partials/profil.html' %}
-        {% include 'challenge/partials/ref_auth.html' %}
-        {% include 'challenge/partials/ref_scanner.html' %}
-        </main>
-    </div>
+{% block extra_scripts %}
+<script type="module" src="{% static 'challenge/js/main.js' %}"></script>
 {% endblock %}
