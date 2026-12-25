@@ -128,6 +128,13 @@ const cukupLebar = matchMedia('(min-width: 761px)');
     panel[ke].classList.add('aktif');
     panel[ke].hidden = false;
 
+    /* Gambar yang masuk disetel ke sudut yang sedang berlaku sekarang juga.
+       Gelung gambarnya hanya menulis ke .aktif img, jadi tanpa baris ini
+       frame pertama piring baru masih memakai sisa transform dari terakhir
+       kali ia aktif, dan terlihat sebagai lompatan di awal transisi. */
+    const gambarBaru = kartu[ke].querySelector('img');
+    if (gambarBaru) gambarBaru.style.transform = 'rotate(' + (sudut % 360).toFixed(2) + 'deg)';
+
     kini = ke;
     document.dispatchEvent(new CustomEvent('piring:ganti', { detail: { indeks: ke } }));
   }
@@ -199,12 +206,14 @@ const cukupLebar = matchMedia('(min-width: 761px)');
       const geser = scrollY - gulirLalu;
       gulirLalu = scrollY;
       if (Math.abs(geser) > 0.5) {
-        // 0,25 derajat per piksel: satu layar penuh memutar piring sekitar
-        // 215 derajat, cukup terasa tanpa jadi kabur. Tandanya ikut arah
-        // gulir, jadi menggulir balik memutar piringnya balik.
-        sudut += geser * 0.25;
+        /* 0,12 derajat per piksel. Sebelumnya 0,25, dan di bagian yang
+           ditahan itu berarti sekitar 194 derajat tiap kali pirangnya
+           berganti: terlalu cepat untuk diikuti, dan bertumpuk dengan
+           putaran transisinya yang sekarang sudah dibuang. Dengan 0,12 satu
+           pergantian memutar sekitar 93 derajat, masih jelas terlihat. */
+        sudut += geser * 0.12;
       } else {
-        sudut += (t - waktuLalu) * 0.0106;  // 10,6 derajat per detik
+        sudut += (t - waktuLalu) * 0.0072;  // 7,2 derajat per detik saat diam
       }
       gambar.style.transform = 'rotate(' + (sudut % 360).toFixed(2) + 'deg)';
     }
@@ -368,24 +377,19 @@ async function pasangPanggung() {
      kameranya paling jauh dan ruang tegaknya justru paling lega relatif
      terhadap lebarnya; piring dan ponselnya boleh lebih besar di sana
      daripada di tablet, yang bingkainya lebih persegi. */
-  /* pY dan hY di layar tegak diangkat supaya piringnya berhenti di atas
-     takarir, bukan di belakangnya.
+  /* Angka di sini posisi dasar adegan. Pengangkatan supaya piringnya tidak
+     tertindih takarir TIDAK ada di sini: ia dihitung saat jalan di
+     pasangAngkat(), dari tinggi takarir yang sebenarnya.
 
-     Terukur sebelumnya di 390x844: tepi bawah piring jatuh di y=647
-     sedangkan takarirnya mulai di y=626, jadi nomor babaknya duduk persis di
-     atas foto. Di 768x1024 jaraknya lebih buruk lagi, 870 lawan 838.
-
-     Keduanya tidak bisa digeser dengan satu angka yang sama. Piring di z -1
-     dan ponsel di z 1,15 berbeda jaraknya ke kamera, jadi pergeseran dunia
-     yang sama memindahkan ponselnya lebih jauh di layar. Perbandingannya
-     jarak-ke-kamera masing-masing, dan angka di bawah ini hasil
-     menyelesaikan itu untuk sisa 26 piksel di atas takarir:
-     piring bawah jadi 600 di ponsel dan 812 di tablet, sementara ujung atas
-     ponselnya masih 110 dan 35 piksel di bawah bilah. */
+     Sebelumnya angkanya dipatok, hasil menyelesaikan dua ukuran layar
+     tertentu, 390x844 dan 768x1024. Itu salah: tinggi takarir berubah
+     mengikuti lebar layar dan berapa baris judulnya terlipat, jadi angka
+     yang pas di satu ukuran meleset di ukuran lain, dan di layar yang lebih
+     jangkung piringnya tetap tertindih sementara ruang atasnya menganggur. */
   const A = sempit
-    ? { pZ: -1.0, pSkala: 0.88, pY: -0.30, hZ: 1.15, hY: 0.79, hSkala: 0.84 }
+    ? { pZ: -1.0, pSkala: 0.88, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.84 }
     : tegak
-    ? { pZ: -1.0, pSkala: 0.80, pY: -0.41, hZ: 1.15, hY: 0.67, hSkala: 0.78 }
+    ? { pZ: -1.0, pSkala: 0.80, pY: -0.72, hZ: 1.15, hY: 0.46, hSkala: 0.78 }
     : { pZ: -1.9, pSkala: 1.02, pY: -1.05, hZ: 2.25, hY: 0.29, hSkala: 0.84 };
   ponselLuarSkala = A.hSkala;
 
@@ -394,8 +398,20 @@ async function pasangPanggung() {
      Dimiringkan di sumbu X atau Y, ia langsung terbaca sebagai lembaran
      kertas setipis nol, dan itu merusak seluruh adegan. Yang boleh berubah
      cuma perputarannya di bidang layar, posisinya, dan ukurannya. */
+  /* Dua grup pengangkat, satu untuk piring dan satu untuk ponsel.
+
+     Garis waktu menganimasikan grup di dalamnya dengan angka dasar, dan
+     pengangkatan dipasang di induknya. Jadi angkanya bisa dihitung ulang
+     kapan saja, termasuk saat layar diputar, tanpa membongkar garis waktu
+     yang sudah terlanjur dibangun.
+
+     Harus dua, bukan satu, karena piring di z -1 dan ponsel di z 1,15
+     berbeda jaraknya ke kamera: satu nilai dunia yang sama memindahkan
+     ponselnya lebih jauh di layar. */
+  const angkatPiring = new THREE.Group();
+  akar.add(angkatPiring);
   const grupPiring = new THREE.Group();
-  akar.add(grupPiring);
+  angkatPiring.add(grupPiring);
   const putaranPiring = new THREE.Group();
   grupPiring.add(putaranPiring);
 
@@ -458,7 +474,9 @@ async function pasangPanggung() {
      melompat ke bawah layar untuk memulai gerakan masuknya. */
   ponselLuar.position.set(0.1, -2.9, A.hZ + 0.05);
   ponselLuar.rotation.set(0.1, -0.8, 0.4);
-  akar.add(ponselLuar);
+  const angkatPonsel = new THREE.Group();
+  akar.add(angkatPonsel);
+  angkatPonsel.add(ponselLuar);
   const grupPonsel = new THREE.Group();
   ponselLuar.add(grupPonsel);
 
@@ -946,6 +964,59 @@ async function pasangPanggung() {
     tl.to(b, { opacity: 0, y: -24, duration: PERGI, ease: 'power2.in' }, keluar);
   });
 
+  /* Pengangkatan adegan, dihitung dari takarir yang sebenarnya.
+
+     Tinggi takarir tidak tetap: judul yang terlipat dua baris lebih tinggi
+     daripada yang satu baris, dan berapa barisnya tergantung lebar layar.
+     Jadi satu angka yang dipatok selalu meleset di sebagian ukuran. Di sini
+     tepi atas .babak-teks diukur langsung, lalu dihitung berapa dunia yang
+     perlu digeser supaya tepi bawah piring berhenti di atasnya.
+
+     Di layar lebar takarirnya ada di kolom kiri, jadi tidak ada yang perlu
+     diangkat dan nilainya nol.
+
+     Pengangkatannya ditahan supaya ujung atas ponsel tidak masuk ke balik
+     bilah: kalau takarirnya sangat tinggi, yang mengalah jaraknya ke
+     takarir, bukan ponselnya yang hilang separuh. */
+  const JARI_PIRING = 1.45;
+  const SISA_TAKARIR = 24;
+  const SISA_BILAH = 16;
+
+  function pasangAngkat() {
+    if (!tegak) {
+      angkatPiring.position.y = 0;
+      angkatPonsel.position.y = 0;
+      return;
+    }
+    const teks = document.getElementById('babakTeks');
+    const bilah = document.querySelector('.atas');
+    if (!teks) return;
+
+    const H = innerHeight;
+    const tan = Math.tan((kamera.fov / 2) * Math.PI / 180);
+    const dP = kamera.position.z - A.pZ;
+    const dH = kamera.position.z - A.hZ;
+    const keLayar = (y, d) => H / 2 * (1 - y / (tan * d));
+    const keDunia = (px, d) => px * 2 * tan * d / H;
+
+    const bawahPiring = keLayar(A.pY - JARI_PIRING * A.pSkala, dP);
+    let naik = bawahPiring - (teks.getBoundingClientRect().top - SISA_TAKARIR);
+    if (naik <= 0) {
+      angkatPiring.position.y = 0;
+      angkatPonsel.position.y = 0;
+      return;
+    }
+
+    const atasPonsel = keLayar(A.hY + T_HP / 2 * A.hSkala, dH);
+    const bawahBilah = bilah ? bilah.getBoundingClientRect().bottom : 0;
+    naik = Math.min(naik, Math.max(0, atasPonsel - bawahBilah - SISA_BILAH));
+
+    angkatPiring.position.y = keDunia(naik, dP);
+    angkatPonsel.position.y = keDunia(naik, dH);
+  }
+
+  pasangAngkat();
+
   const petunjuk = document.getElementById('petunjuk');
   if (petunjuk) tl.to(petunjuk, { opacity: 0, duration: 0.2 }, 0.1);
 
@@ -1038,6 +1109,9 @@ async function pasangPanggung() {
 
   addEventListener('resize', () => {
     pasangKamera();
+    // Sesudah pasangKamera, bukan sebelumnya: pasangAngkat membaca jarak
+    // kamera yang baru untuk mengubah piksel jadi satuan dunia.
+    pasangAngkat();
     perender.setSize(innerWidth, innerHeight, false);
     ScrollTrigger.refresh();
   });

@@ -434,23 +434,34 @@ section>.kotak>p{
 }
 .coba-seret:active{cursor:grabbing}
 
+/* Pergantian piring: geser dan redup saja, tidak diputar.
+
+   Versi sebelumnya memutar seluruh figure 150 derajat. Dua akibatnya. Satu,
+   figcaption ada di dalam figure, jadi nama makanannya ikut berputar dan
+   sempat terbaca terbalik. Dua, 150 derajat dalam 0,62 detik itu terlalu
+   banyak untuk diikuti mata, apalagi gambarnya juga sedang diputar sendiri
+   oleh gulir, jadi dua putaran bertumpuk dan hasilnya terbaca kacau.
+
+   Putarannya tetap ada, tapi hanya satu dan hanya di gambarnya, dijalankan
+   gulir. Yang di sini tinggal geser mendatar, dan jaraknya dipendekkan dari
+   62% ke 34% supaya perpindahannya tidak terasa dilempar. */
 .piring-kartu{
   position:absolute;inset:0;margin:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   opacity:0;pointer-events:none;
-  transform:translateX(var(--geser,0)) rotate(var(--putar,0deg)) scale(.82);
-  transition:opacity .52s ease,transform .62s cubic-bezier(.22,.7,.3,1);
+  transform:translateX(var(--geser,0)) scale(.92);
+  transition:opacity .5s ease,transform .58s cubic-bezier(.2,.62,.24,1);
 }
 .piring-kartu.aktif{
   opacity:1;pointer-events:auto;
-  transform:translateX(0) rotate(0deg) scale(1);
+  transform:translateX(0) scale(1);
 }
-/* Yang baru datang dari kiri sambil berputar, yang lama keluar ke kanan.
-   Arahnya dibalik lewat data-arah saat pengguna menggeser ke sisi lain. */
-.coba-seret[data-arah="maju"] .piring-kartu{--geser:-62%;--putar:-150deg}
-.coba-seret[data-arah="maju"] .piring-kartu.keluar{--geser:62%;--putar:150deg}
-.coba-seret[data-arah="mundur"] .piring-kartu{--geser:62%;--putar:150deg}
-.coba-seret[data-arah="mundur"] .piring-kartu.keluar{--geser:-62%;--putar:-150deg}
+/* Yang baru datang dari kiri, yang lama keluar ke kanan. Arahnya dibalik
+   lewat data-arah saat pengguna menggeser ke sisi lain. */
+.coba-seret[data-arah="maju"] .piring-kartu{--geser:-34%}
+.coba-seret[data-arah="maju"] .piring-kartu.keluar{--geser:34%}
+.coba-seret[data-arah="mundur"] .piring-kartu{--geser:34%}
+.coba-seret[data-arah="mundur"] .piring-kartu.keluar{--geser:-34%}
 
 .piring-kartu img{
   display:block;width:100%;height:auto;

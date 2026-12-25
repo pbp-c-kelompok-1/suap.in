@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 # Akar repo, dihitung dari berkas ini, supaya tes yang membaca template dan
@@ -471,10 +471,12 @@ class PanggungTidakMenindihTakarirTests(TestCase):
         tegak = re.findall(r'pY: (-?[\d.]+)', blok)
         hy = re.findall(r'hY: (-?[\d.]+)', blok)
         self.assertEqual(len(tegak), 3, 'harus tetap tiga susunan')
-        # Dua susunan tegak pertama diangkat; susunan layar lebar tidak.
-        self.assertGreater(float(tegak[0]), -0.6, 'ponsel: piring belum diangkat')
-        self.assertGreater(float(tegak[1]), -0.6, 'tablet: piring belum diangkat')
-        self.assertGreater(float(hy[0]), float(hy[2]), 'ponsel: hY harus di atas layar lebar')
+        # Pengangkatannya tidak lagi di sini, lihat AngkatAdeganDihitungTests.
+        # Yang dijaga: kedua susunan tegak memakai dasar yang sama, supaya
+        # tidak ada lagi angka hasil menyelesaikan satu ukuran layar saja.
+        self.assertEqual(tegak[0], tegak[1], 'dua susunan tegak harus sedasar')
+        self.assertEqual(hy[0], hy[1], 'dua susunan tegak harus sedasar')
+        self.assertNotEqual(tegak[0], tegak[2], 'layar lebar punya dasar sendiri')
 
 
 class SatuCangkangHalamanTests(TestCase):
@@ -551,3 +553,73 @@ class BarAkunDiSemuaHalamanTests(TestCase):
         self.assertIn('data-theme-btn', isi)
         # Yang belum masuk juga tetap bisa memilih tampilan.
         self.assertEqual(isi.count('data-theme-btn'), 2)
+
+
+class TransisiPiringTenangTests(SimpleTestCase):
+    """Pergantian piring di bagian angka.
+
+    Dulu seluruh figure diputar 150 derajat tiap kali piringnya berganti.
+    figcaption ada di dalam figure, jadi nama makanannya ikut berputar. Tes
+    ini menolak putaran itu kembali ke transisinya.
+    """
+
+    def setUp(self):
+        self.css = (BASIS / 'authentication/static/authentication/css/landing.css').read_text()
+        self.js = (BASIS / 'authentication/static/authentication/js/landing.js').read_text()
+
+    def test_transisi_kartu_tidak_memutar(self):
+        blok = re.search(r'\.piring-kartu\{(.*?)\}', self.css, re.S).group(1)
+        self.assertIn('translateX', blok)
+        self.assertNotIn('rotate', blok)
+
+    def test_tidak_ada_lagi_variabel_putar(self):
+        self.assertNotIn('--putar', self.css)
+
+    def test_geseran_dipendekkan(self):
+        for arah in ('maju', 'mundur'):
+            with self.subTest(arah=arah):
+                self.assertIn('[data-arah="%s"] .piring-kartu{--geser:' % arah, self.css)
+        self.assertNotIn('--geser:-62%', self.css)
+
+    def test_putaran_gulir_ditenangkan(self):
+        laju = float(re.search(r'sudut \+= geser \* ([\d.]+);', self.js).group(1))
+        self.assertLessEqual(laju, 0.15, 'putaran per piksel terlalu cepat')
+
+    def test_piring_masuk_disetel_ke_sudut_berlaku(self):
+        # Tanpa ini frame pertama piring baru memakai sisa transform lama.
+        self.assertIn('const gambarBaru = kartu[ke].querySelector', self.js)
+
+
+class AngkatAdeganDihitungTests(SimpleTestCase):
+    """Piring tidak boleh tertindih takarir di ukuran layar mana pun.
+
+    Angkanya dulu dipatok, hasil menyelesaikan dua ukuran tertentu, jadi
+    meleset di ukuran lain. Sekarang diukur saat jalan.
+    """
+
+    def setUp(self):
+        self.js = (BASIS / 'authentication/static/authentication/js/landing.js').read_text()
+
+    def test_ada_fungsi_pengangkat(self):
+        self.assertIn('function pasangAngkat()', self.js)
+
+    def test_mengukur_takarir_sungguhan(self):
+        blok = self.js.split('function pasangAngkat()')[1][:1400]
+        self.assertIn("getElementById('babakTeks')", blok)
+        self.assertIn('getBoundingClientRect().top', blok)
+
+    def test_piring_dan_ponsel_punya_pengangkat_sendiri(self):
+        # Jarak keduanya ke kamera berbeda, jadi satu nilai dunia yang sama
+        # memindahkan ponselnya lebih jauh di layar.
+        self.assertIn('angkatPiring.add', self.js.replace('angkatPiring.add(grupPiring)', 'angkatPiring.add'))
+        self.assertIn('angkatPonsel.add(ponselLuar)', self.js)
+
+    def test_dijalankan_ulang_saat_ukuran_berubah(self):
+        blok = next(b for b in re.findall(r"addEventListener\('resize', \(\) => \{(.*?)\}\);", self.js, re.S)
+                    if 'pasangAngkat()' in b)
+        self.assertLess(blok.index('pasangKamera()'), blok.index('pasangAngkat()'),
+                        'pasangAngkat membaca jarak kamera, jadi harus sesudah pasangKamera')
+
+    def test_ditahan_supaya_ponsel_tidak_masuk_balik_bilah(self):
+        blok = self.js.split('function pasangAngkat()')[1][:1400]
+        self.assertIn('Math.min(naik', blok)
