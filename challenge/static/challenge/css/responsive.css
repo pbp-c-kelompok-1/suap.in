@@ -2,13 +2,24 @@
    RESPONSIVE
    ========================================================= */
 
-/* Di layar lebar .nav-more tidak membentuk kotak sendiri: keempat tautan di
-   dalamnya tetap jadi anak langsung .nav, jadi sidebar tidak berubah sama
-   sekali. Tombol Lainnya dan tombol tema versi panel hanya untuk layar
-   sempit. */
-.nav-more{display:contents}
+/* Di desktop Peringkat dan Community tetap terlihat. Teman dan Cerita
+   dibuka dari Menu lainnya supaya sidebar pendek tetap bisa dipakai. */
+.nav-more{display:none}
+.nav-mobile-only{display:none!important}
+.nav-desktop-only{display:flex!important}
 .nav-t-pendek{display:none}
-.nav-more-btn,.theme-btn--sheet{display:none}
+.nav-more-btn{
+  display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;
+  border:0;border-radius:18px;background:none;box-shadow:none;color:var(--text-2);
+  font:inherit;font-weight:800;text-align:left;cursor:pointer;
+}
+.nav-more-btn:hover{color:var(--text);background:var(--surface-2)}
+.nav-more-short{display:none}
+.nav-more[data-open="true"]{
+  display:flex;flex-direction:column;gap:4px;padding:4px 0 4px 10px;
+  border-left:2px solid var(--border);
+}
+.nav-more-btn,.theme-btn--sheet{display:flex}
 @media (max-width:920px){
   .grid-2{grid-template-columns:1fr}
 }
@@ -29,6 +40,7 @@
     overflow:visible;
   }
   .brand,.side-foot,.nav-label{display:none}
+  .side{overflow:visible}
 
   /* Sebelumnya kesepuluh tautan dipaksa masuk satu baris: di viewport 375px
      lebar nav jadi 562px, empat menu terakhir tidak bisa dijangkau sama
@@ -46,6 +58,8 @@
     border-radius:18px;min-height:48px;
     position:relative;background:none;box-shadow:none;
   }
+  .nav-desktop-only{display:none!important}
+  .nav-more-short{display:inline}
   .nav>a span,.nav-more-btn span{
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
   }
@@ -98,7 +112,12 @@
     max-height:0;opacity:0;visibility:hidden;overflow:hidden;
     transition:opacity .16s ease,max-height .16s ease;
   }
-  .nav-more[data-open="true"]{max-height:60vh;opacity:1;visibility:visible;overflow:auto}
+  .nav-more[data-open="true"]{
+    display:grid;grid-template-columns:repeat(2,1fr);gap:8px;
+    padding:12px;border-left:0;
+    max-height:60vh;opacity:1;visibility:visible;overflow:auto;
+  }
+  .nav-more .nav-mobile-only{display:flex!important}
   .nav-more>a,.nav-more .theme-btn--sheet{
     display:flex;flex-direction:row;align-items:center;gap:10px;
     min-height:48px;padding:10px 12px;border-radius:18px;

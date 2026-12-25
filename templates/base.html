@@ -101,7 +101,7 @@
     });
   }
 
-  // Panel "Lainnya" di bar bawah layar sempit.
+  // Panel "Lainnya" di navbar desktop dan bar bawah layar sempit.
   var moreBtn = document.getElementById('navMoreBtn');
   var morePanel = document.getElementById('navMore');
   if (moreBtn && morePanel) {
@@ -118,7 +118,7 @@
       if (event.target.closest('a')) setMore(false);
     });
     document.addEventListener('click', function (event) {
-      if (!morePanel.contains(event.target) && event.target !== moreBtn) {
+      if (!morePanel.contains(event.target) && !moreBtn.contains(event.target)) {
         setMore(false);
       }
     });
