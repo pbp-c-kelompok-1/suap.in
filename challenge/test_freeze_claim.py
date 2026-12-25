@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from challenge.models import FreezeClaim
+from challenge.services import build_notifications, freeze_claim_availability
 from gamification.models import GameProfile
 
 
@@ -93,3 +94,39 @@ class FreezeClaimGuardTests(TestCase):
         res = self._claim(self.web)
         self.assertEqual(res.status_code, 400)
         self.assertEqual(FreezeClaim.objects.filter(user=self.user).count(), 0)
+
+
+class FreezeClaimAvailabilityTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('freeze-status', password='Password123!')
+        self.today = timezone.localdate()
+        self.week_start = self.today - timedelta(days=self.today.weekday())
+
+    def test_weekly_limit_disables_chest_and_updates_mission_notification(self):
+        profile = GameProfile.objects.create(
+            user=self.user,
+            freezes_claimed_this_week=2,
+            freeze_week_start=self.week_start,
+        )
+        can_claim, message = freeze_claim_availability(profile, self.today)
+        self.assertFalse(can_claim)
+        self.assertEqual(message, 'Kamu bisa klaim peti hadiah lagi minggu depan.')
+
+        quests = [{'id': 'q1', 'title': 'Misi', 'val': 1, 'goal': 1, 'xp': 10}]
+        notifications = build_notifications(self.user, profile, 1, quests)
+        chest_notification = next(n for n in notifications if n['key'].startswith('misi-done-'))
+        self.assertIn('minggu depan', chest_notification['body'])
+
+    def test_next_week_resets_claim_limit(self):
+        profile = GameProfile.objects.create(
+            user=self.user,
+            freezes_claimed_this_week=2,
+            freeze_week_start=self.week_start - timedelta(days=7),
+        )
+        self.assertEqual(freeze_claim_availability(profile, self.today), (True, ''))
+
+    def test_full_freeze_inventory_disables_chest(self):
+        profile = GameProfile.objects.create(user=self.user, streak_freezes=2)
+        can_claim, message = freeze_claim_availability(profile, self.today)
+        self.assertFalse(can_claim)
+        self.assertIn('freeze kamu penuh', message)

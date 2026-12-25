@@ -26,6 +26,8 @@ from .ranking import compute_leaderboard
 
 DAY_ABBR = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 DEFAULT_BUDGET_GRAMS = 2000.0
+FREEZE_WEEK_LIMIT_MESSAGE = 'Kamu bisa klaim peti hadiah lagi minggu depan.'
+FREEZE_INVENTORY_FULL_MESSAGE = 'Kapasitas streak freeze kamu penuh. Gunakan freeze yang ada sebelum klaim lagi.'
 
 # Hadiah XP tiap misi. Diklaim manual oleh user di halaman Misi.
 QUEST_XP = {
@@ -67,6 +69,21 @@ def count_scans(logs):
 
 def kg(grams):
     return round((grams or 0) / 1000, 2)
+
+
+def freeze_claim_availability(profile, today=None):
+    """Status klaim peti dari kuota mingguan dan kapasitas inventori."""
+    today = today or timezone.localdate()
+    week_start = today - timedelta(days=today.weekday())
+    claimed = (
+        profile.freezes_claimed_this_week
+        if profile.freeze_week_start == week_start else 0
+    )
+    if claimed >= game.MAX_CLAIMS_PER_WEEK:
+        return False, FREEZE_WEEK_LIMIT_MESSAGE
+    if profile.streak_freezes >= game.MAX_STORED_FREEZES:
+        return False, FREEZE_INVENTORY_FULL_MESSAGE
+    return True, ''
 
 
 def week_totals_by_day(user, start_date, end_date):
@@ -343,7 +360,7 @@ def saved_today_grams(user, today):
     return max(0, budget - used)
 
 
-def build_notifications(user, profile, scans_today, quests, extra=None):
+def build_notifications(user, profile, scans_today, quests, extra=None, claimed_today=False):
     """Kumpulkan notifikasi yang SEHARUSNYA ada sekarang.
 
     Hasilnya belum disimpan; persist_notifications yang menyimpannya ke database.
@@ -351,6 +368,7 @@ def build_notifications(user, profile, scans_today, quests, extra=None):
     cands = []
     today = timezone.localdate()
     now = timezone.now()
+    can_claim_freeze, freeze_message = freeze_claim_availability(profile, today)
 
     def add(key, kind, ico, tone, title, body, link='', ephemeral=False, created_at=None):
         cands.append({
@@ -380,7 +398,8 @@ def build_notifications(user, profile, scans_today, quests, extra=None):
     if quests:
         add(f"quests-new-{today.isoformat()}", 'misi', 'target', 'blue',
             f'Kamu punya {len(quests)} misi baru hari ini!',
-            'Selesaikan semuanya untuk membuka peti bonus.',
+            ('Selesaikan semuanya untuk membuka peti bonus.' if can_claim_freeze
+             else f'Misi tetap memberi XP. {freeze_message}'),
             link='#/misi')
 
     # Misi selesai: ajak user klaim hadiahnya
@@ -394,7 +413,10 @@ def build_notifications(user, profile, scans_today, quests, extra=None):
     if quests and all(q['val'] >= q['goal'] for q in quests):
         add(f"misi-done-{today.isoformat()}", 'misi', 'check', 'teal',
             'Kamu sudah menyelesaikan semua misi hari ini!',
-            'Klaim peti bonusmu, lalu kembali besok untuk misi baru!',
+            ('Peti bonusmu sudah dibuka. Kembali besok untuk misi baru!'
+             if claimed_today else
+             'Klaim peti bonusmu, lalu kembali besok untuk misi baru!'
+             if can_claim_freeze else f'Semua misi beres! {freeze_message}'),
             link='#/misi')
 
     # Lencana yang baru didapat
@@ -602,6 +624,17 @@ def persist_notifications(user, candidates):
     if fresh:
         Notification.objects.bulk_create(fresh, ignore_conflicts=True)
 
+    # Pesan peti bisa berubah ketika jatah mingguan habis setelah notifikasi
+    # dibuat. Perbarui notifikasi hari ini agar tetap sesuai dengan tombolnya.
+    for candidate in candidates:
+        if not candidate['key'].startswith(('quests-new-', 'misi-done-')):
+            continue
+        notification = existing.get(candidate['key'])
+        if notification and not notification.dismissed and notification.body != candidate['body']:
+            notification.title = candidate['title']
+            notification.body = candidate['body']
+            notification.save(update_fields=['title', 'body'])
+
     Notification.objects.filter(
         user=user, read_at__lt=now - timedelta(days=NOTIF_READ_KEEP_DAYS),
     ).delete()
@@ -670,6 +703,7 @@ def build_challenge_data(user, claimed_today=False):
 
     game_profile = game.get_profile(user)
     prog = game.xp_progress(game_profile)
+    chest_can_claim, chest_message = freeze_claim_availability(game_profile, today)
     # Pastikan katalog lencana ada dan lencana yang sudah memenuhi syarat tercatat.
     sync_badges(user)
     board = compute_leaderboard(user, today)      # satu kali hitung untuk semua bagian
@@ -720,6 +754,8 @@ def build_challenge_data(user, claimed_today=False):
                 q["val"] >= q["goal"] for q in quests
             ),
             "claimed": claimed_today,
+            "canClaim": chest_can_claim,
+            "message": chest_message,
         },
         "weekly": weekly,
         "weekRange": {"start": week_start.isoformat(), "end": week_end.isoformat()},
@@ -730,7 +766,8 @@ def build_challenge_data(user, claimed_today=False):
         "notifs": persist_notifications(
             user,
             build_notifications(user, game_profile, scans_today, quests,
-                                extra=rank_notifications(user, board, today)),
+                                extra=rank_notifications(user, board, today),
+                                claimed_today=claimed_today),
         ),
         "stats": {
             "scans": total_scans,

@@ -29,7 +29,15 @@ export function renderHeader() {
   let bubble;
   if (state.totalScans === 0) bubble = `Belum ada scan!<small>Foto makanan pertamamu untuk mulai.</small>`;
   else if (state.scansToday === 0) bubble = `Belum scan hari ini.<small>Foto makananmu supaya streak tetap aman.</small>`;
-  else if (left === 0) bubble = `Semua misi beres!<small>Buka petimu, lalu lanjut besok ya.</small>`;
+  else if (left === 0) {
+    const chest = state.chest;
+    const sub = chest.claimed
+      ? 'Peti bonusmu sudah dibuka. Lanjut besok ya.'
+      : chest.canClaim === false
+        ? (chest.message || 'Kamu bisa klaim peti hadiah lagi minggu depan.')
+        : 'Buka petimu, lalu lanjut besok ya.';
+    bubble = `Semua misi beres!<small>${sub}</small>`;
+  }
   else bubble = `Tinggal ${left} misi lagi, ayo!<small>${state.budget.used > state.budget.max ? 'Budget karbonmu sudah terlewat hari ini.' : 'Budget karbonmu masih aman hari ini.'}</small>`;
   $('#bubble').innerHTML = bubble;
   $('#questCount').textContent = `${doneCount()}/${state.quests.length} selesai`;
@@ -71,14 +79,24 @@ export function renderQuests() {
 export function renderChest() {
   const ready = state.chest.ready;
   const opened = state.chest.claimed;
+  const canClaim = state.chest.canClaim !== false;
+  const blocked = ready && !opened && !canClaim;
+  const weeklyLimit = (state.chest.message || '').includes('minggu depan');
   $('#chest').classList.toggle('open', opened);
-  $('#chestTitle').textContent = opened ? 'Streak freeze didapat!' : ready ? 'Peti bonus siap dibuka' : 'Peti bonus terkunci';
+  $('#chestTitle').textContent = opened
+    ? 'Streak freeze didapat!'
+    : blocked ? (weeklyLimit ? 'Batas klaim freeze minggu ini habis' : 'Streak freeze penuh')
+      : ready ? 'Peti bonus siap dibuka' : 'Peti bonus terkunci';
   $('#chestDesc').textContent = opened
     ? `Kamu punya ${state.freeze} streak freeze. Streak aman kalau kamu skip 1 hari.`
-    : ready ? 'Ketiga misi selesai. Ambil hadiahmu.' : 'Selesaikan ketiga misi untuk buka peti dan dapat 1 streak freeze.';
+    : blocked
+      ? (state.chest.message || 'Kamu bisa klaim peti hadiah lagi minggu depan.')
+      : ready ? 'Ketiga misi selesai. Ambil hadiahmu.' : 'Selesaikan ketiga misi untuk buka peti dan dapat 1 streak freeze.';
   const b = $('#chestBtn');
-  b.disabled = !ready || opened;
-  b.textContent = opened ? 'Sudah dibuka' : 'Buka peti';
+  b.disabled = !ready || opened || !canClaim;
+  b.textContent = opened
+    ? 'Sudah dibuka'
+    : blocked ? (weeklyLimit ? 'Klaim minggu depan' : 'Gunakan freeze dulu') : 'Buka peti';
 }
 
 $('#chestBtn').addEventListener('click', async () => {
@@ -93,7 +111,12 @@ $('#chestBtn').addEventListener('click', async () => {
       $('#freezeNum').textContent = state.freeze;
       confetti(80, btn); toast('Streak freeze +1', 'flame'); cheer();
     } else {
+      if ((body.message || '').includes('minggu ini sudah habis')) {
+        state.chest.canClaim = false;
+        state.chest.message = 'Kamu bisa klaim peti hadiah lagi minggu depan.';
+      }
       toast(body.message || 'Gagal membuka peti.', 'alert');
+      renderHeader();
     }
   } catch {
     toast('Tidak bisa terhubung ke server.', 'alert');
