@@ -26,15 +26,22 @@ function text(ctx, str, x, y, { size = 40, weight = 600, color = '#0F2A24', alig
   ctx.fillText(str, x, y);
 }
 
-function leaf(ctx, cx, cy, s, color) {
+function brandMark(ctx, x, y, size) {
+  // Bentuk yang sama dengan templates/merek/tanda.html dan favicon.svg:
+  // kotak teal dengan sendok putih, bukan ikon daun lama.
+  roundRect(ctx, x, y, size, size, size * 9.5 / 34);
+  ctx.fillStyle = '#086866';
+  ctx.fill();
+
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(s, s);
-  ctx.fillStyle = color;
+  ctx.translate(x + size * 17 / 34, y + size * 17.6 / 34);
+  ctx.rotate(-38 * Math.PI / 180);
+  ctx.scale(size / 34, size / 34);
+  ctx.fillStyle = '#FFFFFF';
+  roundRect(ctx, -2.4, -1.6, 4.8, 15.4, 2.4);
+  ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(0, -30);
-  ctx.bezierCurveTo(34, -22, 34, 22, 0, 30);
-  ctx.bezierCurveTo(-34, 22, -34, -22, 0, -30);
+  ctx.ellipse(0, -7.2, 4.6, 7.3, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -57,8 +64,7 @@ export function renderShareCard(d) {
   ctx.beginPath(); ctx.arc(80, 1700, 320, 0, Math.PI * 2); ctx.fill();
 
   // header
-  roundRect(ctx, 80, 90, 96, 96, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill();
-  leaf(ctx, 128, 138, 1.15, '#0B8F86');
+  brandMark(ctx, 80, 90, 96);
   text(ctx, 'Suap.in', 200, 160, { size: 72, weight: 700, color: '#FFFFFF' });
   text(ctx, 'Laporan mingguan', 80, 290, { size: 44, weight: 500, color: 'rgba(255,255,255,.85)' });
   text(ctx, d.range, 80, 360, { size: 62, weight: 700, color: '#FFFFFF' });
