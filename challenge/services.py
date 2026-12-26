@@ -302,7 +302,11 @@ def todays_quests(user, today):
     ids = [q for q in stored.ids() if q in catalog] if stored else []
     if len(ids) < QUESTS_PER_DAY:
         prev = DailyQuestSet.objects.filter(user=user, date=today - timedelta(days=1)).first()
-        ids = _pick_quest_ids(user, today, catalog, c, set(prev.ids()) if prev else set())
+        next_day = DailyQuestSet.objects.filter(user=user, date=today + timedelta(days=1)).first()
+        adjacent_ids = set(prev.ids()) if prev else set()
+        if next_day:
+            adjacent_ids.update(next_day.ids())
+        ids = _pick_quest_ids(user, today, catalog, c, adjacent_ids)
         DailyQuestSet.objects.update_or_create(
             user=user, date=today, defaults={'quest_ids': ','.join(ids)},
         )

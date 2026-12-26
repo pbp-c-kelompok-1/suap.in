@@ -41,7 +41,7 @@
       <span>Beranda</span>
     </a>
 
-    <a href="{% url 'scanner:scan' %}" data-nav="scan">
+    <a href="{% url 'scanner:scan' %}" data-nav="scan" aria-label="Scan Makanan">
       <svg class="i"><use href="#i-scan"/></svg>
       <span>Scan Makanan</span>
     </a>
@@ -60,11 +60,12 @@
       type="button"
       class="nav-more-btn"
       id="navMoreBtn"
+      aria-label="Menu lainnya"
       aria-expanded="false"
       aria-controls="navMore">
       <svg class="i"><use href="#i2-dots"/></svg>
-      <span class="nav-more-long">Menu lainnya</span>
-      <span class="nav-more-short">Lainnya</span>
+      <span class="nav-more-long" aria-hidden="true">Menu lainnya</span>
+      <span class="nav-more-short" aria-hidden="true">Lainnya</span>
       <em class="badge" id="navMoreBadge" hidden>0</em>
     </button>
 
