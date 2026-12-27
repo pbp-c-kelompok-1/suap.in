@@ -32,7 +32,9 @@ def story_list(request):
         status = 'all'
 
     # Ambil bab yang udah terbit dan punya halaman. Data awal diisi lewat seed_stories.
-    comics = StoryComic.objects.filter(is_published=True).annotate(page_count=Count('pages')).filter(page_count__gt=0)
+    comics = (StoryComic.objects.filter(is_published=True)
+              .annotate(page_count=Count('pages')).filter(page_count__gt=0)
+              .order_by('bab'))
     # Kata kunci dicari di judul dan ringkasan, lalu disaring lagi sesuai level akun.
     if query:
         comics = comics.filter(Q(title__icontains=query) | Q(description__icontains=query))
