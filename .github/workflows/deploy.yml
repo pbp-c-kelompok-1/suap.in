@@ -48,13 +48,14 @@ jobs:
           PWS_URL: ${{ secrets.PWS_URL }}
         run: |
           if [ -z "$PWS_URL" ]; then
-            echo "::warning::PWS_URL secret is not configured in repository secrets. Skipping automated deployment."
-            exit 0
-          fi
-          echo "Current branch: ${GITHUB_REF_NAME:-master}"
-          push_output=$(git push --force "$PWS_URL" "HEAD:master" 2>&1)
-          if [ $? -ne 0 ]; then
-            echo "Push failed: $push_output"
+            echo "::error::PWS_URL secret is not configured in repository secrets. Deployment cannot continue."
             exit 1
           fi
-          echo "Push successful: $push_output"
+          echo "Current branch: ${GITHUB_REF_NAME:-master}"
+          if push_output=$(GIT_TERMINAL_PROMPT=0 timeout 180s git push --force "$PWS_URL" "HEAD:master" 2>&1); then
+            echo "Push successful: $push_output"
+          else
+            push_status=$?
+            echo "Push failed (exit $push_status): $push_output"
+            exit "$push_status"
+          fi
