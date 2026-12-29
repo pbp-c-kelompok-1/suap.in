@@ -1,6 +1,7 @@
 const liveclock = document.getElementById("liveclock");
 
 function displayClock() {
+    if (!liveclock || !liveclock.isConnected) return;
     var current_time = new Date().getTime();
     const time_limit = new Date(current_time);
     time_limit.setHours(24, 0, 0, 0);

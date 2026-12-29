@@ -40,9 +40,9 @@
 .tab{padding:9px 18px;border-radius:99px;font-family:'Fredoka';font-weight:600;color:var(--text-2);transition:.15s}
 a.tab{text-decoration:none;display:inline-flex;align-items:center}
 .tab[aria-selected="true"]{color:#fff;background:var(--cta);box-shadow:0 3px 0 var(--cta-edge),0 8px 14px var(--cta-glow)}
-.rank{list-style:none;display:grid;gap:12px}
+.rank{list-style:none;display:grid;gap:12px;box-sizing:border-box;width:100%;min-width:0;padding-inline-start:0;margin-inline:0}
 .rank li{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:20px;background:var(--surface);
-  box-shadow:4px 4px 10px var(--sh-d),-4px -4px 10px var(--sh-l)}
+  box-sizing:border-box;width:100%;min-width:0;box-shadow:4px 4px 10px var(--sh-d),-4px -4px 10px var(--sh-l)}
 .rank li.me{background:linear-gradient(135deg,var(--teal-50),var(--surface));outline:3px solid var(--teal-300);outline-offset:-3px}
 :root[data-theme="dark"] .rank li.me{background:linear-gradient(135deg,rgba(13,166,155,.2),var(--surface))}
 .pos{width:38px;height:38px;border-radius:14px;display:grid;place-items:center;font-family:'Fredoka';font-weight:700;background:var(--bg);
@@ -54,6 +54,12 @@ a.tab{text-decoration:none;display:inline-flex;align-items:center}
 .rank .nm{font-weight:800;flex:1}
 .rank .co{font-family:'Fredoka';font-weight:600}
 .rank .co small{color:var(--text-2);font-weight:700;font-family:'Nunito'}
+@media(max-width:480px){
+  .rank li{gap:8px;padding:10px 12px}
+  .rank .pos,.rank .av{flex:0 0 32px;width:32px;height:32px}
+  .rank .nm{min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+  .rank .co{flex:0 1 76px;min-width:60px;text-align:right;font-size:.88rem;overflow-wrap:anywhere}
+}
 .rep-actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
 
 /* ---- Rekap & riwayat peringkat mingguan ---- */
